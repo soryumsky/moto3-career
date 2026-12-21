@@ -80,22 +80,16 @@ const tyrePenalty = (r) => (r.tyre === undefined || r.tyre >= TYRE_LOW) ? 0 : (T
 // ─────────────────────────────────────────────────────────────
 //  TRACK GEOMETRY  (deterministik per sirkuit)
 // ─────────────────────────────────────────────────────────────
+// Bentuk lintasan dari data sirkuit (data.js), diskalakan tanpa distorsi ke area 1000×600.
 function buildTrackPath(idx) {
-  const rnd = mulberry32(1234 + idx * 7919);
-  const N = 11 + Math.floor(rnd() * 5);
-  const ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28];
-  const a2 = 0.14 + rnd() * 0.16, a3 = 0.08 + rnd() * 0.12, a5 = 0.02 + rnd() * 0.06;
-  let pts = [];
-  for (let i = 0; i < N; i++) {
-    const t = (i / N) * Math.PI * 2 + (rnd() - 0.5) * 0.18;
-    const r = 1 + a2 * Math.sin(2 * t + ph[0]) + a3 * Math.sin(3 * t + ph[1]) + a5 * Math.sin(5 * t + ph[2]) + (rnd() - 0.5) * 0.14;
-    pts.push([Math.cos(t) * r, Math.sin(t) * r]);
-  }
-  // normalise into box
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const shape = CIRCUITS[idx].shape;
+  const xs = shape.map(p => p[0]), ys = shape.map(p => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  pts = pts.map(([x, y]) => [70 + (x - minX) / (maxX - minX) * 860, 60 + (y - minY) / (maxY - minY) * 480]);
-  // Catmull-Rom → cubic bezier (closed)
+  const k = Math.min(860 / (maxX - minX), 480 / (maxY - minY));
+  const ox = 500 - (minX + maxX) / 2 * k, oy = 300 - (minY + maxY) / 2 * k;
+  const pts = shape.map(([x, y]) => [ox + x * k, oy + y * k]);
+  const N = pts.length;
+  // Catmull-Rom → cubic bezier (tertutup)
   let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
   for (let i = 0; i < N; i++) {
     const p0 = pts[(i - 1 + N) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N];
@@ -104,6 +98,70 @@ function buildTrackPath(idx) {
     d += ` C ${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
   }
   return d + ' Z';
+}
+
+// Motegi: jembatan pada persilangan lintasan angka delapan (bagian kedua lewat di atas).
+function drawBridge(svg, center) {
+  const S = RS.samples, N = S.length;
+  let best = null;
+  for (let i = 0; i < N; i += 3) for (let j = i + N / 4; j < N - 20; j += 3) {
+    const dx = S[i][0] - S[j][0], dy = S[i][1] - S[j][1], dd = dx * dx + dy * dy;
+    if (!best || dd < best.dd) best = { dd, i, j };
+  }
+  if (!best || best.dd > 400) return;
+  const j = best.j, a = S[(j - 14 + N) % N], b = S[(j + 14) % N];
+  const seg = `M ${a[0]} ${a[1]} L ${S[j][0]} ${S[j][1]} L ${b[0]} ${b[1]}`;
+  svgEl('path', { d: seg, stroke: '#000', 'stroke-width': 44, fill: 'none', opacity: .55, 'stroke-linecap': 'butt' }, svg);
+  svgEl('path', { d: seg, stroke: '#2b3350', 'stroke-width': 30, fill: 'none', 'stroke-linecap': 'butt' }, svg);
+  svgEl('path', { d: seg, stroke: '#9aa6c8', 'stroke-width': 34, fill: 'none', 'stroke-dasharray': '2 6', opacity: .5, 'stroke-linecap': 'butt' }, svg);
+}
+
+// Pemandangan khas tiap sirkuit, digambar di belakang lintasan dan tidak menimpa aspal.
+function buildScenery(svg, before, idx) {
+  const th = CIRCUITS[idx].theme;
+  const rnd = mulberry32(777 + idx * 131);
+  const g = svgEl('g', { class: 'scenery' });
+  svg.insertBefore(g, before);
+  svgEl('rect', { x: -600, y: -600, width: 2200, height: 1800, fill: th.bg }, g);
+  const S = RS.samples;
+  const clearOf = (x, y, r) => { for (let i = 0; i < S.length; i += 6) { const dx = S[i][0] - x, dy = S[i][1] - y; if (dx * dx + dy * dy < r * r) return false; } return true; };
+  const scatter = (n, r, draw) => { let placed = 0, tries = 0; while (placed < n && tries++ < n * 30) { const x = rnd() * 1000, y = rnd() * 600; if (clearOf(x, y, r)) { draw(x, y); placed++; } } };
+  const sea = (side) => {
+    const path = side === 'bottom' ? 'M -600 560 Q 250 530 500 556 T 1600 548 L 1600 1200 L -600 1200 Z'
+      : side === 'top' ? 'M -600 34 Q 250 60 500 30 T 1600 40 L 1600 -600 L -600 -600 Z'
+      : 'M 968 -600 Q 940 150 966 300 T 960 1200 L 1600 1200 L 1600 -600 Z';
+    svgEl('path', { d: path, fill: '#0b3a5c' }, g);
+    for (let i = 0; i < 18; i++) {
+      const x = rnd() * 1000, y = rnd() * 600;
+      const inSea = side === 'bottom' ? y > 566 : side === 'top' ? y < 26 : x > 975;
+      if (inSea) svgEl('path', { d: `M ${x} ${y} q 8 -5 16 0 t 16 0`, stroke: '#4fa3d6', 'stroke-width': 1.5, fill: 'none', opacity: .6 }, g);
+    }
+  };
+  switch (th.scenery) {
+    case 'trees': case 'forest': case 'cypress':
+      scatter(th.scenery === 'forest' ? 110 : 60, 40, (x, y) => {
+        if (th.scenery === 'cypress') svgEl('ellipse', { cx: x, cy: y, rx: 4, ry: 11, fill: '#0c2a12', stroke: '#16401c' }, g);
+        else svgEl('circle', { cx: x, cy: y, r: 6 + rnd() * 7, fill: rnd() < .5 ? '#0d2b12' : '#113516', opacity: .9 }, g);
+      }); break;
+    case 'olives': case 'shrubs':
+      scatter(70, 36, (x, y) => svgEl('circle', { cx: x, cy: y, r: 3 + rnd() * 4, fill: th.scenery === 'olives' ? '#3b4a22' : '#4a4422', opacity: .8 }, g)); break;
+    case 'fields':
+      for (let i = 0; i < 8; i++) svgEl('rect', { x: rnd() * 900 - 50, y: rnd() * 560 - 20, width: 120 + rnd() * 160, height: 50 + rnd() * 80, fill: rnd() < .5 ? '#16220e' : '#1a2a10', transform: `rotate(${rnd() * 30 - 15})` }, g);
+      break;
+    case 'stands':
+      scatter(16, 58, (x, y) => svgEl('rect', { x: x - 22, y: y - 6, width: 44, height: 12, rx: 2, fill: '#262f4a', stroke: '#3a4670' }, g)); break;
+    case 'lights':
+      scatter(46, 34, (x, y) => { svgEl('circle', { cx: x, cy: y, r: 9, fill: '#fff5c0', opacity: .08 }, g); svgEl('circle', { cx: x, cy: y, r: 2, fill: '#fff2a8' }, g); }); break;
+    case 'runway':
+      [[ -40, 120, 1080, 26, 8 ], [ 140, -40, 26, 700, -12 ]].forEach(([x, y, w, h, r]) => svgEl('rect', { x, y, width: w, height: h, fill: '#1d2330', transform: `rotate(${r} 500 300)` }, g));
+      break;
+    case 'mountains':
+      for (let i = 0; i < 7; i++) { const x = rnd() * 1000, y = rnd() * 600; if (clearOf(x, y, 70)) svgEl('path', { d: `M ${x - 40} ${y + 20} L ${x} ${y - 28} L ${x + 40} ${y + 20} Z`, fill: '#16261a', stroke: '#22382a' }, g); }
+      break;
+    case 'sea-bottom': sea('bottom'); scatter(24, 40, (x, y) => { if (y < 540) svgEl('text', { x, y, 'font-size': 14, opacity: .7 }, g).textContent = '🌴'; }); break;
+    case 'sea-top': sea('top'); break;
+    case 'sea-right': sea('right'); break;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -185,9 +243,14 @@ function startRound() {
   showQualifying(quali);
 }
 
+function circuitTraits(c) {
+  const lvl = (v, lo, hi) => v >= hi ? 'tinggi' : v <= lo ? 'rendah' : 'normal';
+  return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span></div>`;
+}
+
 function showQualifying(quali) {
   const circuit = RS.circuit;
-  document.getElementById('qual-circuit').textContent = `Ronde ${RS.round + 1} — ${circuit.name} (${circuit.country})`;
+  document.getElementById('qual-circuit').innerHTML = `Ronde ${RS.round + 1} — ${circuit.name} (${circuit.country})${circuitTraits(circuit)}`;
   const list = document.getElementById('qual-list');
   list.innerHTML = '';
   const poleT = quali[0].time;
@@ -229,7 +292,8 @@ function buildTrackSVG(idx) {
     </pattern>
     <radialGradient id="meGlow"><stop offset="0%" stop-color="#ffd700" stop-opacity=".9"/><stop offset="100%" stop-color="#ffd700" stop-opacity="0"/></radialGradient>
     <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>`;
-  svgEl('path', { d, class: 'trk-grass' }, svg);
+  const th = CIRCUITS[idx].theme;
+  const grassEl = svgEl('path', { d, class: 'trk-grass', style: `stroke:${th.grass}` }, svg);
   svgEl('path', { d, class: 'trk-kerb' }, svg);
   svgEl('path', { d, class: 'trk-asphalt' }, svg);
   const center = svgEl('path', { d, class: 'trk-center' }, svg);
@@ -240,6 +304,8 @@ function buildTrackSVG(idx) {
   RS.samples = [];
   for (let i = 0; i < N; i++) { const p = center.getPointAtLength((i / N) * L); RS.samples.push([p.x, p.y]); }
   RS.trackLen = L;
+  buildScenery(svg, grassEl, idx);
+  if (idx === CIRCUITS.findIndex(c => c.name === 'Motegi')) drawBridge(svg, center);
 
   // start / finish line
   const [x0, y0] = RS.samples[0], [x1, y1] = RS.samples[3];
@@ -508,7 +574,7 @@ function simStep(dt, verbose) {
         const vAhead = ahead.baseV * (1 + ahead.noise) * (ahead.mistakeT > 0 ? 0.55 : 1);
         if (v > vAhead && r.passing <= 0) {
           // coba menyalip
-          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend;
+          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend * (RS.circuit.pass || 1);
           if (Math.random() < rate * dt) r.passing = 1.2;
           else v = Math.min(v, vAhead * 1.0004);          // tertahan di belakang — duel!
         }
@@ -600,7 +666,7 @@ function simStep(dt, verbose) {
 // ─────────────────────────────────────────────────────────────
 function wearTyre(r, dist, verbose) {
   const S = stratOf(r);
-  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear);
+  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1));
   r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
   if (!verbose || !r.isPlayer) return;
   if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); }
@@ -622,7 +688,7 @@ function aiDecide(r, ahead, behind, T, verbose) {
   const toSec = (dd, ref) => dd / ref.baseV * RS.scale;               // jarak → detik
   const gapA = ahead ? toSec(ahead.d - r.d, r) : Infinity;
   const gapB = behind ? toSec(r.d - behind.d, behind) : Infinity;
-  const tyreAtEnd = (id) => r.tyre - left * 100 * STRATEGIES[id].wear;
+  const tyreAtEnd = (id) => r.tyre - left * 100 * STRATEGIES[id].wear * (RS.circuit.wear || 1);
   const prev = r.strat;
   let s;
   if (r.tyre < 22 && left > 0.12) s = 'ban';                                         // ban kritis: selamatkan

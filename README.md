@@ -30,6 +30,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 
   Pembalap AI juga memakai ban dan strategi. Tiap pembalap punya karakter (sabar sampai agresif) dan bereaksi pada situasi: menyerang di lap akhir, mengamankan keunggulan, atau menjaga ban yang mulai habis. Strategi mereka terlihat sebagai ikon di live timing (⚠️ = ban di bawah 30%).
   Ban di bawah 30% kehilangan grip (makin lambat dan makin sering melebar). Kuncinya adalah **kapan** memakai tiap strategi, misalnya jaga ban dulu lalu agresif di lap-lap akhir.
+- **15 sirkuit dengan ciri khas masing-masing**: bentuk lintasan berbeda (termasuk Motegi berbentuk angka 8 dengan jembatan), suasana berbeda (gurun malam Losail, laut di Mandalika, Misano & Phillip Island, hutan Sachsenring, landasan pesawat Silverstone), serta karakter balap sendiri: **keausan ban** dan **kemudahan menyalip**. Karakter sirkuit tampil di popup kualifikasi. Bentuk lintasan adalah desain fiktif, bukan peta asli.
 - Kualifikasi, 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
 - Live timing yang bergerak sesuai posisi, panel pembalap Anda, komentar live, dan kamera fokus.
 - **Umur & perkembangan**: skill naik di usia muda, stabil di usia puncak, dan menurun setelah 31 tahun.
