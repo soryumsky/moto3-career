@@ -473,3 +473,6 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #qual-list { min-height: 40px; }
   .strat-recap { font-size: 11px; }
 }
+/* ikon strategi di live timing */
+.tw-strat { font-style: normal; font-size: 10px; margin-right: 3px; }
+.tw-strat:empty { display: none; }

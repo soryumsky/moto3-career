@@ -158,7 +158,9 @@ function startRound() {
       lapStart: 0, lastLap: null, bestLap: Infinity, lapsDone: 0,
       crashRate: clamp(0.03 * (1 + (85 - r.skill) / 25), 0.012, 0.07),
       mistakeRate: clamp(0.35 * (1 + (85 - r.skill) / 30), 0.1, 0.7),
-      ...(r.isPlayer ? { strat: STRATEGIES[CS.strategy] ? CS.strategy : 'normal', tyre: 100, tyreWarn: 0, stratLaps: {} } : {}),
+      strat: r.isPlayer ? (STRATEGIES[CS.strategy] ? CS.strategy : 'normal') : 'normal',
+      tyre: 100, tyreWarn: 0, stratLaps: {},
+      aggr: r.isPlayer ? 0.5 : riderAggression(r), nextDecide: 0, lastMsgT: -99,
     };
   });
   RS.order = RS.riders.map(r => r.id);
@@ -317,7 +319,7 @@ function buildTower() {
       <span class="tw-pos"></span>
       <span class="tw-bar" style="background:${team.color}"></span>
       <span class="tw-num" style="color:${team.color}">${rr.number}</span>
-      <span class="tw-name">${rr.isPlayer ? '★ ' : ''}${esc(surname(rr.name)).toUpperCase()}</span>
+      <span class="tw-name"><i class="tw-strat"></i>${rr.isPlayer ? '★ ' : ''}${esc(surname(rr.name)).toUpperCase()}</span>
       <span class="tw-chg"></span>
       <span class="tw-gap"></span>`;
     list.appendChild(row);
@@ -352,6 +354,10 @@ function updateTower() {
     const delta = rr.grid - (i + 1);
     if (!RS.started || rr.crashed) chg.innerHTML = '';
     else chg.innerHTML = delta > 0 ? `<span class="pos-gain">▲${delta}</span>` : delta < 0 ? `<span class="pos-loss">▼${-delta}</span>` : '<span class="pos-same">–</span>';
+    // ikon strategi (Normal tidak ditampilkan) + peringatan ban
+    const st = row.querySelector('.tw-strat');
+    const icon = !RS.started || rr.crashed || rr.finished ? '' : (rr.tyre < TYRE_LOW ? '⚠️' : rr.strat !== 'normal' ? STRATEGIES[rr.strat].icon : '');
+    if (st.textContent !== icon) { st.textContent = icon; st.title = icon ? (rr.tyre < TYRE_LOW ? `Ban ${Math.round(rr.tyre)}%` : STRATEGIES[rr.strat].label) : ''; }
     row.classList.toggle('tw-out', rr.crashed);
     row.classList.toggle('tw-fin', rr.finished);
     if (rr.flash > 0) { row.classList.add(rr.flashUp ? 'flash-up' : 'flash-down'); }
@@ -478,8 +484,9 @@ function simStep(dt, verbose) {
     // noise performa yang halus (Ornstein–Uhlenbeck)
     r.noise += (-r.noise * 0.6 * dt) + gauss() * 0.0045 * Math.sqrt(dt);
     let v = r.baseV * (1 + r.noise);
+    if (!r.isPlayer && T >= r.nextDecide) aiDecide(r, i > 0 ? active[i - 1] : null, active[i + 1] || null, T, verbose);
     const S = stratOf(r);
-    if (r.strat) v *= 1 + (S.pace - tyrePenalty(r)) * PERF_K;
+    v *= 1 + (S.pace - tyrePenalty(r)) * PERF_K;
 
     // start: reaksi + akselerasi
     if (T < r.reaction) v = 0;
@@ -487,7 +494,7 @@ function simStep(dt, verbose) {
 
     // kesalahan kecil (melebar)
     if (r.mistakeT > 0) { r.mistakeT -= dt; v *= 0.55; }
-    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.strat && r.tyre < 15 ? 1.6 : 1) / raceDur * dt) {
+    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.tyre < 15 ? 1.6 : 1) / raceDur * dt) {
       r.mistakeT = rand(0.5, 1.4);
       if (verbose && (r.isPlayer || r.rank <= 6)) addLog(`😬 ${nm(r)} melebar di tikungan, kehilangan waktu!`, 'log-warn');
     }
@@ -525,7 +532,7 @@ function simStep(dt, verbose) {
 
     const prevLap = Math.floor(r.d);
     r.d += v * dt;
-    if (r.strat && r.d > 0) wearTyre(r, v * dt, verbose);
+    if (r.d > 0) wearTyre(r, v * dt, verbose);
     const newLap = Math.floor(r.d);
     if (newLap > prevLap && newLap >= 1) {
       const lt = T - r.lapStart;
@@ -595,9 +602,43 @@ function wearTyre(r, dist, verbose) {
   const S = stratOf(r);
   r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear);
   r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
-  if (!verbose) return;
+  if (!verbose || !r.isPlayer) return;
   if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); }
   if (r.tyre < 8 && r.tyreWarn < 2) { r.tyreWarn = 2; addLog('🛞 Ban Anda <b>habis</b>! Kecepatan turun drastis.', 'log-crash'); }
+}
+
+// Karakter pembalap AI (0 = sabar/hati-hati, 1 = sangat agresif), tetap per nama.
+function riderAggression(r) {
+  let h = 2166136261;
+  for (const ch of r.name) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+// Keputusan strategi pembalap AI — dievaluasi tiap ±0.6 detik simulasi.
+function aiDecide(r, ahead, behind, T, verbose) {
+  r.nextDecide = T + 0.5 + Math.random() * 0.3;
+  if (!RS.started || T < 2) return;
+  const left = clamp(1 - r.d / RS.laps, 0, 1);                       // sisa balapan (0..1)
+  const toSec = (dd, ref) => dd / ref.baseV * RS.scale;               // jarak → detik
+  const gapA = ahead ? toSec(ahead.d - r.d, r) : Infinity;
+  const gapB = behind ? toSec(r.d - behind.d, behind) : Infinity;
+  const tyreAtEnd = (id) => r.tyre - left * 100 * STRATEGIES[id].wear;
+  const prev = r.strat;
+  let s;
+  if (r.tyre < 22 && left > 0.12) s = 'ban';                                         // ban kritis: selamatkan
+  else if (left < 0.22 + r.aggr * 0.2 && tyreAtEnd('agresif') > 8 && (gapA < 1.2 || gapB < 0.6)) s = 'agresif'; // serangan akhir
+  else if (r.rank === 1 && gapB > 2.5 && left < 0.6) s = 'aman';                     // memimpin jauh: amankan
+  else if (left > 0.88 && r.aggr > 0.7) s = 'agresif';                               // tipe agresif: gas sejak start
+  else if (r.aggr < 0.3 && left > 0.45) s = 'ban';                                   // tipe sabar: simpan ban dulu
+  else s = tyreAtEnd('normal') < 22 ? 'ban' : 'normal';
+  r.strat = s;
+  if (!verbose || s === prev || T - r.lastMsgT < 8) return;
+  const me = RS.riders.find(x => x.isPlayer);
+  const relevant = r.rank <= 5 || Math.abs(r.rank - me.rank) <= 1;
+  if (!relevant) return;
+  if (s === 'agresif' && left < 0.45) { r.lastMsgT = T; addLog(`🔥 ${nm(r)} mulai <b>menyerang</b>!`, Math.abs(r.rank - me.rank) <= 1 ? 'log-warn' : ''); }
+  else if (s === 'ban' && r.tyre < 30) { r.lastMsgT = T; addLog(`🛞 Ban ${nm(r)} mulai habis, ia memperlambat tempo.`); }
+  else if (s === 'aman' && r.rank === 1) { r.lastMsgT = T; addLog(`🛡️ ${nm(r)} mengamankan keunggulannya di depan.`); }
 }
 
 function setStrategy(id, fromRace = true) {

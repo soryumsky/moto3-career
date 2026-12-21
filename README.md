@@ -28,6 +28,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
   | ⚖️ Normal | Seimbang, ban cukup sampai finis | Tidak ada keunggulan khusus |
   | 🔥 Agresif | Jauh lebih cepat, mudah menyalip, sulit disalip | Ban habis sebelum finis jika dipakai terus, risiko crash 2× lipat |
 
+  Pembalap AI juga memakai ban dan strategi. Tiap pembalap punya karakter (sabar sampai agresif) dan bereaksi pada situasi: menyerang di lap akhir, mengamankan keunggulan, atau menjaga ban yang mulai habis. Strategi mereka terlihat sebagai ikon di live timing (⚠️ = ban di bawah 30%).
   Ban di bawah 30% kehilangan grip (makin lambat dan makin sering melebar). Kuncinya adalah **kapan** memakai tiap strategi, misalnya jaga ban dulu lalu agresif di lap-lap akhir.
 - Kualifikasi, 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
 - Live timing yang bergerak sesuai posisi, panel pembalap Anda, komentar live, dan kamera fokus.
