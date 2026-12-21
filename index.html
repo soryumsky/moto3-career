@@ -3,36 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>MotoGP World Championship</title>
+  <title>Moto3 Career Championship</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="race.css" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
 </head>
 <body>
 
-  <!-- ══════════════════════════════════════════
-       HOME SCREEN
-  ══════════════════════════════════════════ -->
+  <!-- ═════════════ HOME ═════════════ -->
   <div id="home-screen" class="screen active">
     <div class="setup-bg"><div class="setup-lines"></div></div>
     <div class="home-container">
       <div class="logo-wrap">
         <span class="logo-icon">🏁</span>
-        <h1 class="logo-title">MOTOGP</h1>
-        <span class="logo-subtitle">WORLD CHAMPIONSHIP</span>
+        <h1 class="logo-title">MOTO3</h1>
+        <span class="logo-subtitle">CAREER CHAMPIONSHIP</span>
       </div>
       <div class="home-buttons">
         <button class="btn-home" id="btn-new-game">
           <span class="btn-home-icon">🚀</span>
           <div>
             <div class="btn-home-label">NEW GAME</div>
-            <div class="btn-home-sub">Mulai championship baru</div>
+            <div class="btn-home-sub">Mulai karier baru di grid Moto3</div>
           </div>
         </button>
         <button class="btn-home btn-home-secondary" id="btn-load-game">
           <span class="btn-home-icon">📂</span>
           <div>
             <div class="btn-home-label">LOAD GAME</div>
-            <div class="btn-home-sub">Lanjutkan championship</div>
+            <div class="btn-home-sub">Lanjutkan karier</div>
           </div>
         </button>
       </div>
@@ -40,198 +39,199 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════
-       SETUP SCREEN
-  ══════════════════════════════════════════ -->
+  <!-- ═════════════ SETUP ═════════════ -->
   <div id="setup-screen" class="screen">
     <div class="setup-bg"><div class="setup-lines"></div></div>
-    <div class="setup-container">
-      <div class="setup-header">
-        <button class="btn-back" id="btn-back-home">← BACK</button>
-        <div class="logo-wrap" style="margin-top:0">
-          <span class="logo-icon" style="font-size:32px">🏁</span>
-          <h1 class="logo-title" style="font-size:clamp(28px,4vw,52px)">NEW CHAMPIONSHIP</h1>
+    <div class="setup-scroll">
+      <div class="setup-container">
+        <div class="setup-header">
+          <button class="btn-back" id="btn-back-home">← BACK</button>
+          <div class="logo-wrap" style="margin-top:0">
+            <h1 class="logo-title" style="font-size:clamp(26px,4vw,46px)">NEW CAREER</h1>
+          </div>
+          <p class="setup-desc">19 pembalap grid Moto3 2026 sudah terisi otomatis. Anda tinggal isi <strong>nama &amp; nomor</strong> — motor dikendarai AI.</p>
         </div>
-        <p class="setup-desc">Daftarkan 10 pemain — <strong>15 sirkuit</strong> menanti</p>
-      </div>
-      <div class="teams-grid" id="teams-grid"></div>
-      <div class="setup-footer">
-        <button id="start-btn" class="btn-start" disabled>
-          <span class="btn-icon">🚀</span>
-          <span>START CHAMPIONSHIP</span>
-        </button>
-        <p class="setup-hint">Isi semua nama pemain dan nomor motor untuk memulai</p>
-      </div>
-    </div>
-  </div>
 
-  <!-- ══════════════════════════════════════════
-       QUALIFYING SCREEN
-  ══════════════════════════════════════════ -->
-  <div id="qualifying-screen" class="screen">
-    <header class="game-header">
-      <div class="header-left">
-        <div class="qual-badge">⏱ QUALIFYING</div>
-      </div>
-      <div class="header-center">
-        <div class="circuit-name" id="qual-circuit-name">—</div>
-        <div class="header-meta">
-          <span class="meta-item">Ronde <span id="qual-circuit-round">1</span>/<span id="qual-circuit-total">15</span></span>
-          <span class="meta-sep">|</span>
-          <span class="meta-item">🔄 1 LAP</span>
-          <span class="meta-sep">|</span>
-          <span class="meta-item">📦 <span id="qual-total-boxes">40</span> KOTAK</span>
+        <div class="my-rider-card">
+          <div class="my-rider-title">⭐ PEMBALAP ANDA</div>
+          <div class="my-rider-form">
+            <label>Nama
+              <input class="input-field" id="my-name" maxlength="22" placeholder="Nama pembalap" />
+            </label>
+            <label class="sm">Nomor
+              <input class="input-field num-input" id="my-number" type="number" min="1" max="99" placeholder="#" />
+            </label>
+            <label class="sm">Negara
+              <input class="input-field num-input" id="my-nat" maxlength="3" value="INA" />
+            </label>
+            <label>Panjang balapan
+              <select class="input-field" id="race-laps">
+                <option value="6">Pendek — 6 lap</option>
+                <option value="10" selected>Normal — 10 lap</option>
+                <option value="15">Panjang — 15 lap</option>
+              </select>
+            </label>
+          </div>
+          <div class="my-rider-note" id="my-rider-note"></div>
         </div>
-      </div>
-      <div class="header-right">
-        <div class="dice-display" id="qual-dice-display">
-          <div class="dice-face" id="qual-dice-face">⏱</div>
-        </div>
-      </div>
-    </header>
 
-    <div class="game-layout">
-      <aside class="sidebar">
-        <div class="sidebar-card turn-card">
-          <div class="card-title">GILIRAN KUALIFIKASI</div>
-          <div class="current-turn" id="qual-current-turn-display"></div>
-          <button id="qual-roll-btn" class="btn-roll btn-roll-qual">
-            <span class="roll-icon">⏱</span><span>LEMPAR DADU</span>
+        <div class="grid-preview-title">GRID MOTO3 · TIM DIURUTKAN DARI YANG TERKUAT</div>
+        <div class="grid-preview" id="grid-preview"></div>
+
+        <div class="setup-footer">
+          <button id="start-btn" class="btn-start" disabled>
+            <span class="btn-icon">🚀</span><span>MULAI KARIER</span>
           </button>
-        </div>
-        <div class="sidebar-card standings-card">
-          <div class="card-title">HASIL KUALIFIKASI</div>
-          <div class="standings-list" id="qual-standings-list"></div>
-        </div>
-        <div class="sidebar-card log-card">
-          <div class="card-title">QUALIFYING LOG</div>
-          <div class="race-log" id="qual-race-log"></div>
-        </div>
-      </aside>
-      <main class="circuit-area">
-        <div class="circuit-wrapper" id="qual-circuit-wrapper"></div>
-      </main>
-    </div>
-
-    <!-- Qualifying Result Modal -->
-    <div id="qual-result-overlay" class="finish-overlay hidden">
-      <div class="finish-modal">
-        <div class="finish-header">
-          <span class="finish-trophy">⏱</span>
-          <h2 class="finish-title">QUALIFYING SELESAI!</h2>
-          <div class="finish-circuit" id="qual-result-circuit-name"></div>
-        </div>
-        <div class="qual-result-desc">Grid start dan turn order race telah ditentukan oleh hasil kualifikasi</div>
-        <div class="finish-full-standings" id="qual-finish-standings"></div>
-        <div class="result-actions">
-          <button id="qual-start-race-btn" class="btn-next-circuit">🏁 MULAI RACE</button>
+          <p class="setup-hint" id="setup-hint">Isi nama dan nomor motor (1–99, belum dipakai) untuk memulai</p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════
-       GAME SCREEN
-  ══════════════════════════════════════════ -->
-  <div id="game-screen" class="screen">
-    <header class="game-header">
+  <!-- ═════════════ RACE ═════════════ -->
+  <div id="race-screen" class="screen">
+    <header class="game-header race-header">
       <div class="header-left">
         <button id="exit-btn" class="btn-exit">☰ MENU</button>
       </div>
       <div class="header-center">
-        <div class="circuit-name" id="circuit-name">—</div>
+        <div class="circuit-name" id="race-circuit-name">—</div>
         <div class="header-meta">
-          <span class="meta-item">Ronde <span id="circuit-round">1</span>/<span id="circuit-total">15</span></span>
+          <span class="meta-item" id="race-season-label">Musim 1</span>
           <span class="meta-sep">|</span>
-          <span class="meta-item">🔄 <span id="total-laps">5</span> LAP</span>
+          <span class="meta-item">Ronde <span id="race-round">1</span>/<span id="race-total">15</span></span>
           <span class="meta-sep">|</span>
-          <span class="meta-item">📦 <span id="total-boxes">40</span> KOTAK</span>
+          <span class="meta-item lap-counter">LAP <span id="race-lap">0</span>/<span id="race-laps-total">10</span></span>
         </div>
       </div>
-      <div class="header-right">
-        <div class="dice-display" id="dice-display">
-          <div class="dice-face" id="dice-face">🎲</div>
-        </div>
+      <div class="header-right speed-controls" id="speed-controls">
+        <button class="spd-btn" data-speed="0" title="Pause (Spasi)">⏸</button>
+        <button class="spd-btn active" data-speed="1">1x</button>
+        <button class="spd-btn" data-speed="2">2x</button>
+        <button class="spd-btn" data-speed="4">4x</button>
+        <button class="spd-btn" data-speed="8">8x</button>
+        <button class="spd-btn spd-skip" id="skip-btn" title="Langsung ke hasil">⏭</button>
       </div>
     </header>
 
-    <div class="game-layout">
-      <aside class="sidebar">
-        <div class="sidebar-card turn-card">
-          <div class="card-title">GILIRAN</div>
-          <div class="current-turn" id="current-turn-display"></div>
-          <button id="roll-btn" class="btn-roll">
-            <span class="roll-icon">🎲</span><span>LEMPAR DADU</span>
-          </button>
+    <div class="race-layout">
+      <main class="track-area">
+        <div class="track-toolbar">
+          <button class="tool-btn" id="focus-btn">🎯 Fokus ke pembalap saya</button>
+          <div class="race-clock" id="race-clock">0:00.0</div>
         </div>
-        <div class="sidebar-card standings-card">
-          <div class="card-title">KLASEMEN RACE</div>
-          <div class="standings-list" id="standings-list"></div>
+        <div class="track-wrap">
+          <svg id="track-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="start-lights hidden" id="start-lights">
+            <div class="lights-row"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="lights-text" id="lights-text">BERSIAP…</div>
+          </div>
         </div>
-        <div class="sidebar-card champ-mini-card">
-          <div class="card-title">CHAMPIONSHIP PTS</div>
-          <div class="champ-mini-list" id="champ-mini-list"></div>
+        <div class="race-bottom">
+          <div class="me-card" id="me-card"></div>
+          <div class="commentary">
+            <div class="card-title">KOMENTAR LIVE</div>
+            <div class="race-log" id="race-log"></div>
+          </div>
         </div>
-        <div class="sidebar-card log-card">
-          <div class="card-title">RACE LOG</div>
-          <div class="race-log" id="race-log"></div>
-        </div>
-      </aside>
-      <main class="circuit-area">
-        <div class="circuit-wrapper" id="circuit-wrapper"></div>
       </main>
+      <aside class="tower">
+        <div class="tower-head">
+          <span>LIVE TIMING</span>
+          <button class="tool-btn tiny" id="gap-mode-btn">GAP</button>
+        </div>
+        <div class="tower-list" id="tower-list"></div>
+      </aside>
     </div>
 
-    <!-- Race Result Modal -->
-    <div id="race-result-overlay" class="finish-overlay hidden">
-      <div class="finish-modal">
+    <!-- Qualifying overlay -->
+    <div id="qual-overlay" class="finish-overlay hidden">
+      <div class="finish-modal wide">
+        <div class="finish-header">
+          <span class="finish-trophy">⏱</span>
+          <h2 class="finish-title">HASIL KUALIFIKASI</h2>
+          <div class="finish-circuit" id="qual-circuit"></div>
+        </div>
+        <div class="my-summary" id="qual-my-summary"></div>
+        <div class="finish-full-standings" id="qual-list"></div>
+        <div class="result-actions">
+          <button id="qual-go-btn" class="btn-next-circuit">🏁 KE GRID START</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result overlay -->
+    <div id="result-overlay" class="finish-overlay hidden">
+      <div class="finish-modal wide">
         <div class="finish-header">
           <span class="finish-trophy">🏆</span>
-          <h2 class="finish-title">RACE SELESAI!</h2>
-          <div class="finish-circuit" id="race-result-circuit-name"></div>
+          <h2 class="finish-title">HASIL BALAPAN</h2>
+          <div class="finish-circuit" id="result-circuit"></div>
         </div>
-        <div class="race-result-pts" id="race-result-pts"></div>
-        <div class="finish-podium" id="finish-podium"></div>
-        <div class="finish-full-standings" id="finish-full-standings"></div>
+        <div class="finish-podium" id="result-podium"></div>
+        <div class="my-summary" id="result-my-summary"></div>
+        <div class="finish-full-standings" id="result-list"></div>
         <div class="result-actions">
-          <button id="next-circuit-btn" class="btn-next-circuit">🏁 NEXT CIRCUIT</button>
-          <button id="view-championship-btn" class="btn-view-champ">📊 KLASEMEN</button>
+          <button id="next-circuit-btn" class="btn-next-circuit">🏁 SIRKUIT BERIKUTNYA</button>
+          <button id="view-champ-btn" class="btn-view-champ">📊 KLASEMEN</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════
-       CHAMPIONSHIP SCREEN
-  ══════════════════════════════════════════ -->
+  <!-- ═════════════ CHAMPIONSHIP ═════════════ -->
   <div id="championship-screen" class="screen">
     <header class="game-header">
-      <div class="header-left">
-        <button id="champ-back-btn" class="btn-exit">← BACK</button>
-      </div>
+      <div class="header-left"><button id="champ-home-btn" class="btn-exit">🏠 MENU</button></div>
       <div class="header-center">
-        <div class="circuit-name" id="champ-title">WORLD CHAMPIONSHIP</div>
-        <div class="header-meta">
-          <span class="meta-item" id="champ-progress-label"></span>
-        </div>
+        <div class="circuit-name" id="champ-title">KLASEMEN</div>
+        <div class="header-meta"><span class="meta-item" id="champ-progress-label"></span></div>
       </div>
       <div class="header-right"></div>
     </header>
+    <div id="final-champion-banner" class="final-banner hidden"></div>
     <div class="champ-layout">
       <div class="champ-section">
-        <div class="champ-section-title">🏎️ DRIVER STANDINGS</div>
+        <div class="champ-section-title">🏍️ KLASEMEN PEMBALAP</div>
         <div id="driver-standings"></div>
       </div>
       <div class="champ-section">
-        <div class="champ-section-title">🏭 CONSTRUCTOR STANDINGS</div>
-        <div id="constructor-standings"></div>
-        <div class="champ-section-title" style="margin-top:28px">📅 CIRCUIT RESULTS</div>
+        <div class="champ-section-title">🏭 KLASEMEN TIM</div>
+        <div id="team-standings"></div>
+        <div class="champ-section-title" style="margin-top:28px">📅 KALENDER &amp; PEMENANG</div>
         <div id="circuit-results-list"></div>
+        <div class="champ-section-title" style="margin-top:28px">📜 RIWAYAT KARIER</div>
+        <div id="career-history"></div>
       </div>
     </div>
-    <!-- Final championship trophy banner (only when all circuits done) -->
-    <div id="final-champion-banner" class="final-banner hidden"></div>
     <div class="champ-footer" id="champ-footer"></div>
+  </div>
+
+  <!-- ═════════════ TRANSFER ═════════════ -->
+  <div id="transfer-screen" class="screen">
+    <header class="game-header">
+      <div class="header-left"></div>
+      <div class="header-center">
+        <div class="circuit-name">🔁 BURSA TRANSFER</div>
+        <div class="header-meta"><span class="meta-item" id="transfer-sub"></span></div>
+      </div>
+      <div class="header-right"></div>
+    </header>
+    <div class="transfer-layout">
+      <div class="transfer-col">
+        <div class="champ-section-title">📨 TAWARAN UNTUK ANDA</div>
+        <div id="offers-list"></div>
+        <div class="champ-section-title" style="margin-top:24px">📈 PERKEMBANGAN ANDA</div>
+        <div id="my-progress"></div>
+      </div>
+      <div class="transfer-col">
+        <div class="champ-section-title">🗞️ BERITA TRANSFER GRID</div>
+        <div id="transfer-news"></div>
+      </div>
+    </div>
+    <div class="champ-footer">
+      <button class="btn-continue-race" id="start-season-btn">🚀 MULAI MUSIM BARU</button>
+    </div>
   </div>
 
   <script src="script.js"></script>
