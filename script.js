@@ -253,11 +253,19 @@ function trackPoint(d, lane) {
 // ─────────────────────────────────────────────────────────────
 //  TIMING TOWER
 // ─────────────────────────────────────────────────────────────
-const ROW_H = 31;
+// Tinggi baris live timing — lebih rapat di HP mode landscape (selaras dengan race.css).
+const COMPACT_MQ = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+const rowH = () => (COMPACT_MQ.matches ? 25 : 31);
+COMPACT_MQ.addEventListener?.('change', () => {
+  const list = document.getElementById('tower-list');
+  if (!RS.riders || !list.children.length) return;
+  list.style.height = `${RS.riders.length * rowH()}px`;
+  updateTower();
+});
 function buildTower() {
   const list = document.getElementById('tower-list');
   list.innerHTML = '';
-  list.style.height = `${RS.riders.length * ROW_H}px`;
+  list.style.height = `${RS.riders.length * rowH()}px`;
   RS.riders.forEach(rr => {
     const team = teamOf(rr.teamId);
     const row = document.createElement('div');
@@ -286,7 +294,7 @@ function updateTower() {
   RS.order.forEach((id, i) => {
     const rr = riderRS(id);
     const row = document.getElementById(`tw-${id}`);
-    row.style.transform = `translateY(${i * ROW_H}px)`;
+    row.style.transform = `translateY(${i * rowH()}px)`;
     row.querySelector('.tw-pos').textContent = rr.crashed ? 'DNF' : (i + 1);
     let gap;
     if (rr.crashed) gap = `<span class="tw-dnf">💥 CRASH</span>`;

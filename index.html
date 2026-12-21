@@ -2,8 +2,17 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <title>Road to MotoGP — Career</title>
+  <meta name="description" content="Game simulasi karier balap motor: Moto3, Moto2, MotoGP." />
+  <meta name="theme-color" content="#050810" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Road to MotoGP" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="race.css" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
@@ -13,6 +22,7 @@
   <!-- ═════════════ HOME ═════════════ -->
   <div id="home-screen" class="screen active">
     <div class="setup-bg"><div class="setup-lines"></div></div>
+    <button class="btn-fullscreen hidden" id="btn-fullscreen" title="Layar penuh" aria-label="Layar penuh">⛶</button>
     <div class="home-container">
       <div class="logo-wrap">
         <span class="logo-icon">🏁</span>
@@ -34,8 +44,33 @@
             <div class="btn-home-sub">Lanjutkan karier</div>
           </div>
         </button>
+        <button class="btn-home btn-home-install" id="btn-install">
+          <span class="btn-home-icon">📲</span>
+          <div>
+            <div class="btn-home-label">DOWNLOAD GAME</div>
+            <div class="btn-home-sub">Install ke HP · layar penuh &amp; offline</div>
+          </div>
+        </button>
       </div>
       <div id="saved-games-list" class="saved-games-panel hidden"></div>
+    </div>
+
+    <!-- Panduan install -->
+    <div id="install-guide" class="ig-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ig-title">
+      <div class="ig-modal">
+        <div class="ig-head">
+          <img src="icons/icon-192.png" alt="" class="ig-icon" />
+          <div>
+            <div class="ig-title" id="ig-title">DOWNLOAD GAME</div>
+            <div class="ig-sub">Pasang di layar utama HP untuk main layar penuh</div>
+          </div>
+        </div>
+        <div id="install-guide-body"></div>
+        <div class="ig-actions">
+          <button class="ig-btn ig-btn-primary" id="ig-fullscreen">⛶ Layar penuh sekarang</button>
+          <button class="ig-btn" id="ig-close">Tutup</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -252,5 +287,6 @@
   <script src="data.js"></script>
   <script src="script.js"></script>
   <script src="career.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

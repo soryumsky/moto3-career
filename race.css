@@ -241,3 +241,178 @@ select.input-field { cursor: pointer; }
 .cs-row > div:nth-child(n+5) { text-align: right; font-family: 'Share Tech Mono', monospace; }
 .cs-head { background: transparent; border-color: transparent; font-family: 'Orbitron', sans-serif; font-size: 9px; letter-spacing: .12em; color: var(--text-dim); }
 .cs-title { border-color: #ffd700; background: rgba(255, 215, 0, .1); }
+
+/* ═══════════ v4: download (PWA), layar penuh, landscape HP ═══════════ */
+
+/* Layar mengikuti area yang benar-benar terlihat + aman dari notch */
+body { padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
+.screen { height: 100%; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* Tombol DOWNLOAD di halaman utama */
+.btn-home-install { background: linear-gradient(135deg, rgba(0, 200, 255, .16), rgba(43, 182, 115, .12)); border: 1px solid rgba(0, 200, 255, .55); box-shadow: 0 0 22px rgba(0, 200, 255, .12); }
+.btn-home-install:hover { box-shadow: 0 8px 32px rgba(0, 200, 255, .3); }
+.btn-home-install .btn-home-label { color: #6fe3ff; }
+.btn-home-install .btn-home-sub { color: #8fb3c8; }
+
+/* Tombol layar penuh (pojok kanan atas halaman utama) */
+.btn-fullscreen { position: absolute; top: 14px; right: 14px; z-index: 5; width: 42px; height: 42px; border-radius: 10px; background: var(--bg-card2); border: 1px solid var(--border-bright); color: var(--text-secondary); font-size: 20px; line-height: 1; cursor: pointer; transition: all .15s; }
+.btn-fullscreen:hover, .btn-fullscreen.is-on { border-color: var(--accent); color: var(--accent); }
+
+/* Panduan install */
+.ig-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(5, 8, 16, .88); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.ig-modal { width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: var(--bg-card); border: 1px solid rgba(0, 200, 255, .45); border-radius: 14px; padding: 18px 20px; box-shadow: 0 0 50px rgba(0, 200, 255, .15); }
+.ig-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ig-icon { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; }
+.ig-title { font-family: 'Orbitron', sans-serif; font-size: 15px; font-weight: 900; letter-spacing: .1em; color: #6fe3ff; }
+.ig-sub { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+.ig-steps { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--text-secondary); line-height: 1.4; }
+.ig-steps b { color: var(--text-primary); }
+.ig-key { display: inline-block; min-width: 22px; padding: 0 5px; border: 1px solid var(--border-bright); border-radius: 5px; background: var(--bg-card2); color: var(--text-primary); text-align: center; font-weight: 700; }
+.ig-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.ig-btn { padding: 9px 16px; border-radius: 8px; background: transparent; border: 1px solid var(--border-bright); color: var(--text-secondary); font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em; cursor: pointer; }
+.ig-btn-primary { background: var(--accent); border-color: var(--accent); color: #000; }
+
+/* ───────────── HP landscape (tinggi layar ≤ 500px) ───────────── */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Halaman utama: tombol berdampingan agar muat dalam satu layar */
+  #home-screen { overflow-y: auto; justify-content: safe center; padding: 10px 0; }
+  .home-container { gap: 14px; }
+  .logo-icon { font-size: 24px; }
+  .logo-title { font-size: clamp(26px, 6vw, 44px) !important; }
+  .logo-subtitle { font-size: 9px; letter-spacing: .4em; }
+  .home-buttons { display: grid; grid-template-columns: 1fr 1fr; width: min(560px, 88vw); gap: 8px; }
+  .btn-home { padding: 10px 14px; gap: 12px; }
+  .btn-home-install { grid-column: 1 / -1; padding: 8px 14px; justify-content: center; }
+  .btn-home-install > div { text-align: left; }
+  .saved-games-panel { width: min(560px, 88vw); max-height: 46vh; overflow-y: auto; }
+  .btn-fullscreen { top: 8px; right: 8px; width: 36px; height: 36px; font-size: 17px; }
+  .ig-modal { padding: 12px 16px; }
+  .ig-head { margin-bottom: 8px; }
+  .ig-icon { width: 36px; height: 36px; }
+  .ig-steps { font-size: 13px; gap: 3px; }
+  .ig-actions { margin-top: 10px; }
+
+  /* Setup */
+  .setup-container { padding: 10px 14px 24px; }
+  .setup-header { margin-bottom: 10px; }
+  .btn-back { padding: 6px 12px; font-size: 11px; }
+  .my-rider-card { padding: 10px 14px; margin-bottom: 14px; }
+  .my-rider-title { margin-bottom: 8px; font-size: 10px; }
+  .my-rider-form { gap: 8px; }
+  .my-rider-form label { flex: 1 1 150px; font-size: 10px; gap: 3px; }
+  .my-rider-form label.sm { flex: 0 0 64px; }
+  .my-rider-note { margin-top: 8px; font-size: 12px; }
+  .grid-preview { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .gp-rider { font-size: 12px; }
+  .setup-footer { position: sticky; bottom: 0; z-index: 3; padding: 6px 0; margin: 0 -14px; background: rgba(5, 8, 16, .94); backdrop-filter: blur(6px); border-top: 1px solid var(--border); }
+  .setup-hint { font-size: 11px; margin-top: 4px; }
+  .btn-start { padding: 9px 28px; }
+
+  /* Header balapan: satu baris yang ringkas */
+  .game-header { padding: 4px 10px; min-height: 0; }
+  .race-header .header-meta { margin-top: 0; }
+  .spd-btn { min-width: 32px; padding: 6px 6px; font-size: 10px; }
+  .spd-skip { margin-left: 2px; }
+  .btn-exit { padding: 6px 10px; font-size: 10px; }
+
+  /* Lintasan mendapat ruang maksimal; live timing lebih ramping */
+  .race-layout { grid-template-columns: 1fr 210px; }
+  .track-area { position: relative; }
+  .track-toolbar { position: absolute; top: 6px; left: 8px; right: 8px; z-index: 4; padding: 0; pointer-events: none; }
+  .track-toolbar > * { pointer-events: auto; }
+  .track-toolbar .tool-btn { padding: 4px 8px; font-size: 11px; background: rgba(20, 28, 53, .85); }
+  .race-clock { font-size: 12px; background: rgba(5, 8, 16, .7); padding: 2px 6px; border-radius: 4px; }
+  .start-lights { top: 34px; padding: 8px 14px; }
+  .lights-row { gap: 6px; }
+  .lights-row span { width: 18px; height: 18px; }
+  .lights-text { font-size: 11px; margin-top: 5px; }
+
+  .race-bottom { grid-template-columns: 1fr 1fr; height: 92px; max-height: none; gap: 6px; padding: 0 6px 6px; }
+  .me-card { padding: 6px 8px; gap: 4px; }
+  .me-head { gap: 8px; }
+  .me-num { width: 28px; height: 28px; font-size: 11px; }
+  .me-name { font-size: 13px; line-height: 1.1; }
+  .me-team { font-size: 10px; line-height: 1.1; }
+  .me-pos { font-size: 20px; }
+  .me-status { font-size: 11px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-grid { gap: 0 8px; font-size: 11px; }
+  .me-grid > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-grid > div:nth-child(n+3) { display: none; }
+  .me-grid label { font-size: 8px; }
+  .me-grid span { font-size: 10px; margin-left: 4px; }
+  .commentary { padding: 5px 8px; }
+  .commentary .card-title { font-size: 7px; margin-bottom: 4px; padding-bottom: 3px; }
+  .commentary .log-entry { font-size: 11px; padding: 1px 4px; }
+
+  .tower-head { padding: 5px 8px; font-size: 8px; }
+  .tower-list { margin: 5px 5px; }
+  .tw-row { height: 23px; grid-template-columns: 20px 3px 20px 1fr 54px; gap: 4px; padding: 0 5px 0 2px; font-size: 11px; border-radius: 5px; }
+  .tw-chg { display: none; }
+  .tw-pos, .tw-num { font-size: 10px; }
+  .tw-bar { height: 14px; }
+  .tw-gap { font-size: 10px; }
+
+  #toast-notif { bottom: auto; top: 50px; padding: 6px 14px; font-size: 12px; max-width: 70vw; text-align: center; }
+
+  /* Popup kualifikasi & hasil: satu kolom, daftar bisa di-scroll */
+  .finish-overlay { align-items: stretch; padding: 8px; }
+  .finish-modal, .finish-modal.wide {
+    display: flex; flex-direction: column; text-align: left;
+    width: min(720px, 100%); max-width: 100%; max-height: 100%; margin: 0 auto;
+    padding: 10px 16px; border-radius: 10px; overflow: hidden;
+  }
+  .finish-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; flex-shrink: 0; flex-wrap: wrap; }
+  .finish-trophy { font-size: 20px; margin: 0; display: inline; filter: none; }
+  .finish-title { font-size: 15px; margin: 0; }
+  .finish-circuit { font-size: 11px; margin: 0; }
+  .finish-podium { display: none; }
+  .my-summary { flex-shrink: 0; margin-bottom: 6px; padding: 5px 10px; font-size: 13px; }
+  .finish-full-standings { flex: 1; min-height: 0; max-height: none; overflow-y: auto; margin-bottom: 0; display: flex; flex-direction: column; gap: 3px; }
+  .res-row { padding: 4px 8px; font-size: 12px; gap: 6px; }
+  .res-row .res-name small { display: inline; margin-left: 6px; }
+  .result-actions { flex-shrink: 0; margin-top: 8px; justify-content: flex-end; gap: 8px; }
+  .btn-next-circuit, .btn-view-champ { padding: 8px 16px; font-size: 10px; }
+
+  /* Klasemen */
+  .class-tabs { padding: 6px 10px 0; gap: 6px; }
+  .cls-tab { padding: 5px 14px; font-size: 10px; }
+  .champ-layout { grid-template-columns: 1.25fr 1fr; }
+  .champ-section { padding: 8px 10px; }
+  .drv-row { grid-template-columns: 20px 26px 1fr 26px 26px 26px 40px; gap: 5px; padding: 4px 6px; font-size: 12px; }
+  .drv-row > div:nth-child(7) { display: none; } /* kolom POD */
+  .drv-name small { font-size: 9px; }
+  .drv-head { letter-spacing: .04em; }
+  .constructor-row { padding: 5px 8px; }
+  #champ-progress-label { font-size: 10px; }
+  .final-banner { padding: 6px 12px; }
+  .fb-label { font-size: 9px; margin-bottom: 2px; }
+  .fb-champs { gap: 8px; margin: 2px 0; }
+  .fb-champ { flex-direction: row; min-width: 0; gap: 8px; padding: 4px 10px; }
+  .fb-champ .podium-token { width: 28px; height: 28px; font-size: 11px; }
+  .fb-champ .fb-name { font-size: 13px; }
+  .fb-champ .fb-sub { display: none; }
+  .fb-me { margin-top: 2px; font-size: 12px; }
+  .champ-footer { padding: 6px 12px; }
+
+  /* Transfer & ringkasan karier */
+  .transfer-col { padding: 10px 14px; }
+  .offer-card { padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+  .career-content { padding: 12px 14px 30px; }
+  .cs-hero { padding: 12px 16px; gap: 14px; }
+  .cs-num { width: 56px; height: 56px; font-size: 20px; }
+  .cs-name { font-size: 20px; }
+  .cs-row { grid-template-columns: 50px 40px 80px 1fr 50px 36px 36px 46px; padding: 5px 10px; font-size: 12px; gap: 6px; }
+}
+
+/* HP landscape kecil (mis. 640×360) */
+@media (orientation: landscape) and (max-height: 380px) {
+  .race-layout { grid-template-columns: 1fr 190px; }
+  #race-season-label { display: none !important; }
+  .race-header .circuit-name { font-size: 11px !important; }
+  .tw-row { grid-template-columns: 18px 3px 18px 1fr 50px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* aturan lama menyembunyikan penghitung lap; tampilkan lagi */
+  .race-header .header-meta .meta-item { display: inline; }
+}
