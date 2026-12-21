@@ -23,228 +23,20 @@ function fmtTime(sec) { if (!isFinite(sec)) return '—'; const m = Math.floor(s
 function surname(name) { const p = name.split(' '); return p.length > 1 ? p.slice(1).join(' ') : name; }
 function shortName(name) { const p = name.split(' '); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(' ')}` : name; }
 
-// ─────────────────────────────────────────────────────────────
-//  DATA — grid Moto3 2026 (nomor dari entry list resmi 2026)
-//  rating: 0–100. Tim = kualitas motor & kru, pembalap = skill.
-// ─────────────────────────────────────────────────────────────
-const BASE_TEAMS = [
-  { id: 'aspar',   name: 'CFMOTO Aspar Team',             short: 'ASPAR',   bike: 'KTM',   color: '#00B4D8', rating: 92 },
-  { id: 'ajo',     name: 'Red Bull KTM Ajo',              short: 'AJO',     bike: 'KTM',   color: '#FF6A13', rating: 90 },
-  { id: 'intact',  name: 'Liqui Moly Dynavolt Intact GP', short: 'INTACT',  bike: 'KTM',   color: '#E5383B', rating: 87 },
-  { id: 'leopard', name: 'Leopard Racing',                short: 'LEOPARD', bike: 'Honda', color: '#3A86FF', rating: 85 },
-  { id: 'tech3',   name: 'Red Bull KTM Tech3',            short: 'TECH3',   bike: 'KTM',   color: '#9D4EDD', rating: 82 },
-  { id: 'levelup', name: 'LEVEL UP - MTA',                short: 'MTA',     bike: 'KTM',   color: '#FF4D9D', rating: 79 },
-  { id: 'mt',      name: 'FRINSA - MT Helmets - MSI',     short: 'MT',      bike: 'KTM',   color: '#FFD60A', rating: 78 },
-  { id: 'asia',    name: 'Honda Team Asia',               short: 'ASIA',    bike: 'Honda', color: '#EDEDED', rating: 77 },
-  { id: 'gryd',    name: 'GRYD - MLav Racing',            short: 'GRYD',    bike: 'Honda', color: '#8AC926', rating: 75 },
-  { id: 'cip',     name: 'CIP Green Power',               short: 'CIP',     bike: 'KTM',   color: '#2A9D8F', rating: 72 },
-];
-const PLAYER_TEAM = 'cip'; // tim paling lemah
-
-const BASE_RIDERS = [
-  { name: 'Máximo Quiles',    number: 28, nat: 'SPA', skill: 91, teamId: 'aspar' },
-  { name: 'Marco Morelli',    number: 97, nat: 'ARG', skill: 81, teamId: 'aspar' },
-  { name: 'Álvaro Carpe',     number: 83, nat: 'SPA', skill: 85, teamId: 'ajo' },
-  { name: 'Brian Uriarte',    number: 51, nat: 'SPA', skill: 84, teamId: 'ajo' },
-  { name: 'David Almansa',    number: 22, nat: 'SPA', skill: 87, teamId: 'intact' },
-  { name: 'David Muñoz',      number: 64, nat: 'SPA', skill: 79, teamId: 'intact' },
-  { name: 'Adrián Fernández', number: 31, nat: 'SPA', skill: 83, teamId: 'leopard' },
-  { name: 'Guido Pini',       number: 94, nat: 'ITA', skill: 77, teamId: 'leopard' },
-  { name: 'Valentín Perrone', number: 73, nat: 'ARG', skill: 79, teamId: 'tech3' },
-  { name: 'Rico Salmela',     number: 27, nat: 'FIN', skill: 79, teamId: 'tech3' },
-  { name: 'Matteo Bertelle',  number: 18, nat: 'ITA', skill: 77, teamId: 'levelup' },
-  { name: 'Joel Esteban',     number: 78, nat: 'SPA', skill: 76, teamId: 'levelup' },
-  { name: 'Hakim Danish',     number: 13, nat: 'MAL', skill: 80, teamId: 'mt', protected: true },
-  { name: 'Ryusei Yamanaka',  number: 6,  nat: 'JPN', skill: 72, teamId: 'mt' },
-  { name: 'Veda Pratama',     number: 9,  nat: 'INA', skill: 81, teamId: 'asia', protected: true },
-  { name: 'Zen Mitani',       number: 32, nat: 'JPN', skill: 70, teamId: 'asia' },
-  { name: 'Joel Kelso',       number: 66, nat: 'AUS', skill: 76, teamId: 'gryd' },
-  { name: "Eddie O'Shea",     number: 8,  nat: 'GBR', skill: 74, teamId: 'gryd' },
-  { name: 'Adrián Cruces',    number: 11, nat: 'SPA', skill: 75, teamId: 'cip' },
-];
-const PLAYER_START_SKILL = 72;
-
-const ROOKIE_POOL = [
-  ['Lucas Ferrer', 'SPA'], ['Kenta Sasaki', 'JPN'], ['Arbi Aditama', 'INA'], ['Diego Navarro', 'SPA'],
-  ['Tatsuki Ono', 'JPN'], ['Noah Lindqvist', 'SWE'], ['Fadil Hidayat', 'INA'], ['Marco Bianchi', 'ITA'],
-  ['Hugo Moreau', 'FRA'], ['Rafael Castro', 'BRA'], ['Danial Shahril', 'MAL'], ['Tomás Ibáñez', 'ARG'],
-  ['Luca Ferraro', 'ITA'], ['Mateo Ramírez', 'SPA'], ['Ethan Clarke', 'GBR'], ['Pawin Suksai', 'THA'],
-];
-
-// Kalender: realLap = waktu lap Moto3 nyata (detik) untuk tampilan timing
-const CIRCUITS = [
-  { name: 'Buriram',         country: 'Thailand',   realLap: 101.6 },
-  { name: 'Autódromo Termas',country: 'Argentina',  realLap: 105.2 },
-  { name: 'COTA',            country: 'Amerika',    realLap: 138.0 },
-  { name: 'Losail',          country: 'Qatar',      realLap: 118.3 },
-  { name: 'Jerez',           country: 'Spanyol',    realLap: 102.6 },
-  { name: 'Le Mans',         country: 'Prancis',    realLap: 100.4 },
-  { name: 'Mugello',         country: 'Italia',     realLap: 112.9 },
-  { name: 'Assen',           country: 'Belanda',    realLap: 98.6 },
-  { name: 'Sachsenring',     country: 'Jerman',     realLap: 89.7 },
-  { name: 'Silverstone',     country: 'Inggris',    realLap: 128.4 },
-  { name: 'Misano',          country: 'San Marino', realLap: 98.1 },
-  { name: 'Motegi',          country: 'Jepang',     realLap: 116.5 },
-  { name: 'Mandalika',       country: 'Indonesia',  realLap: 97.8 },
-  { name: 'Phillip Island',  country: 'Australia',  realLap: 96.5 },
-  { name: 'Valencia',        country: 'Spanyol',    realLap: 99.4 },
-];
-const TOTAL_ROUNDS = CIRCUITS.length;
-const POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-const SAVE_KEY = 'moto3_career_v2';
-
-// Simulasi
-const SIM_LAP   = 18;      // detik (waktu simulasi) per lap pada 1x untuk motor ber-performa 95
-const PERF_K    = 0.00075; // tiap 1 poin performa ≈ 0.075% waktu lap
-const SUBSTEP   = 0.05;    // detik simulasi per langkah
-
-// ─────────────────────────────────────────────────────────────
-//  STATE
-// ─────────────────────────────────────────────────────────────
-let CS = null; // championship / career state
-
-function teamOf(id) { return CS.teams.find(t => t.id === id); }
-function riderOf(id) { return CS.riders.find(r => r.id === id); }
-function playerRider() { return CS.riders.find(r => r.isPlayer); }
-function perfOf(r) { return r.skill * 0.55 + teamOf(r.teamId).rating * 0.45; }
-
-function newRiderObj(base, id) {
-  return {
-    id, name: base.name, number: Number(base.number), nat: base.nat, skill: base.skill,
-    teamId: base.teamId, isPlayer: !!base.isPlayer, protected: !!base.protected,
-    pts: 0, wins: 0, podiums: 0, poles: 0, dnf: 0, results: [],
-  };
-}
-
-// ─────────────────────────────────────────────────────────────
-//  SAVE / LOAD
-// ─────────────────────────────────────────────────────────────
-function getAllSaves() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } }
-function saveGame() {
-  const all = getAllSaves();
-  CS.savedAt = new Date().toISOString();
-  all[CS.id] = CS;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(all)); } catch (e) { console.warn('save failed', e); }
-}
-function deleteSave(id) { const all = getAllSaves(); delete all[id]; localStorage.setItem(SAVE_KEY, JSON.stringify(all)); }
 
 // ─────────────────────────────────────────────────────────────
 //  SCREENS
 // ─────────────────────────────────────────────────────────────
-const SCREEN_IDS = ['home-screen', 'setup-screen', 'race-screen', 'championship-screen', 'transfer-screen'];
+const SCREEN_IDS = ['home-screen', 'setup-screen', 'race-screen', 'championship-screen', 'transfer-screen', 'career-screen'];
 function showScreen(id) {
   SCREEN_IDS.forEach(s => { const el = document.getElementById(s); el.classList.remove('active'); el.style.display = 'none'; });
   const t = document.getElementById(id); t.style.display = 'flex'; t.classList.add('active');
 }
 
-// ─────────────────────────────────────────────────────────────
-//  HOME
-// ─────────────────────────────────────────────────────────────
-function renderHome() { stopRaceLoop(); showScreen('home-screen'); document.getElementById('saved-games-list').classList.add('hidden'); }
-
-function renderSavedGamesList() {
-  const panel = document.getElementById('saved-games-list');
-  panel.classList.remove('hidden');
-  const slots = Object.values(getAllSaves());
-  if (!slots.length) { panel.innerHTML = '<div class="saved-games-empty">Belum ada karier yang tersimpan</div>'; return; }
-  panel.innerHTML = '';
-  slots.sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt)).forEach(slot => {
-    const d = new Date(slot.savedAt);
-    const dateStr = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-    const me = slot.riders.find(r => r.isPlayer);
-    const row = document.createElement('div');
-    row.className = 'saved-game-row';
-    row.innerHTML = `
-      <div class="saved-game-info">
-        <div class="saved-game-name">#${esc(me.number)} ${esc(me.name)}</div>
-        <div class="saved-game-meta">Musim ${slot.season} · Ronde ${Math.min(slot.currentRound, TOTAL_ROUNDS)}/${TOTAL_ROUNDS} · ${dateStr}</div>
-      </div>
-      <div class="saved-game-actions">
-        <button class="btn-sg-load">▶ LANJUT</button>
-        <button class="btn-sg-del">✕</button>
-      </div>`;
-    row.querySelector('.btn-sg-load').onclick = () => { CS = slot; continueCareer(); };
-    row.querySelector('.btn-sg-del').onclick = () => { if (confirm('Hapus save ini?')) { deleteSave(slot.id); renderSavedGamesList(); } };
-    panel.appendChild(row);
-  });
-}
-
-function continueCareer() {
-  if (CS.phase === 'transfer') { renderTransferScreen(); return; }
-  if (CS.currentRound >= TOTAL_ROUNDS) { renderChampionshipScreen(); return; }
-  renderChampionshipScreen();
-}
-
-// ─────────────────────────────────────────────────────────────
-//  SETUP
-// ─────────────────────────────────────────────────────────────
-function buildSetupUI() {
-  const grid = document.getElementById('grid-preview');
-  grid.innerHTML = '';
-  const myName = document.getElementById('my-name').value.trim();
-  const myNum  = document.getElementById('my-number').value.trim();
-  BASE_TEAMS.forEach((team, ti) => {
-    const riders = BASE_RIDERS.filter(r => r.teamId === team.id);
-    const card = document.createElement('div');
-    card.className = 'gp-team' + (team.id === PLAYER_TEAM ? ' gp-team-me' : '');
-    card.style.setProperty('--tc', team.color);
-    const rows = riders.map(r => `
-      <div class="gp-rider ${r.protected ? 'gp-star' : ''}">
-        <span class="gp-num" style="background:${team.color};color:${textOn(team.color)}">${r.number}</span>
-        <span class="gp-name">${esc(r.name)} <small>${r.nat}</small></span>
-        <span class="gp-skill">${r.skill}</span>
-      </div>`).join('');
-    const meRow = team.id === PLAYER_TEAM ? `
-      <div class="gp-rider gp-me">
-        <span class="gp-num" style="background:${team.color};color:${textOn(team.color)}">${myNum ? esc(myNum) : '?'}</span>
-        <span class="gp-name">${myName ? esc(myName) : '<i>Pembalap Anda</i>'} <small>⭐ ANDA</small></span>
-        <span class="gp-skill">${PLAYER_START_SKILL}</span>
-      </div>` : '';
-    card.innerHTML = `
-      <div class="gp-team-head">
-        <span class="gp-rank">${ti + 1}</span>
-        <span class="gp-team-name">${team.name}</span>
-        <span class="gp-bike">${team.bike}</span>
-      </div>
-      <div class="gp-bar"><div style="width:${(team.rating - 60) / 40 * 100}%;background:${team.color}"></div><span>TIM ${team.rating}</span></div>
-      ${rows}${meRow}`;
-    grid.appendChild(card);
-  });
-  checkSetupReady();
-}
-
-function checkSetupReady() {
-  const name = document.getElementById('my-name').value.trim();
-  const num  = parseInt(document.getElementById('my-number').value, 10);
-  const used = BASE_RIDERS.map(r => r.number);
-  const note = document.getElementById('my-rider-note');
-  let ok = !!name && num >= 1 && num <= 99 && !used.includes(num);
-  if (num && used.includes(num)) note.innerHTML = `⚠️ Nomor <b>${num}</b> sudah dipakai ${esc(BASE_RIDERS.find(r => r.number === num).name)}.`;
-  else note.innerHTML = `Anda masuk ke <b>CIP Green Power</b> (tim terlemah) dengan rating awal <b>${PLAYER_START_SKILL}</b>. Tampil bagus → rating naik & tim besar bisa melirik Anda.`;
-  document.getElementById('start-btn').disabled = !ok;
-}
-
-function initNewCareer() {
-  const name = document.getElementById('my-name').value.trim();
-  const num  = parseInt(document.getElementById('my-number').value, 10);
-  const nat  = (document.getElementById('my-nat').value.trim() || 'INA').toUpperCase().slice(0, 3);
-  const laps = parseInt(document.getElementById('race-laps').value, 10);
-  const riders = BASE_RIDERS.map((b, i) => newRiderObj(b, i));
-  riders.push(newRiderObj({ name, number: num, nat, skill: PLAYER_START_SKILL, teamId: PLAYER_TEAM, isPlayer: true }, riders.length));
-  CS = {
-    id: `career_${Date.now()}`,
-    season: 1, year: 2027,
-    currentRound: 0, laps,
-    teams: BASE_TEAMS.map(t => ({ ...t, pts: 0 })),
-    riders, nextRiderId: riders.length,
-    roundResults: [],  // [{round, winnerId, order:[ids], dnf:[ids]}]
-    history: [],       // [{season, year, championId, championName, myPos, myPts, myTeam}]
-    phase: 'season',
-    transferNews: null, offers: null,
-  };
-  saveGame();
-  renderChampionshipScreen();
-}
+// Simulasi
+const SIM_LAP   = 18;      // detik (waktu simulasi) per lap pada 1x untuk motor ber-performa 95
+const PERF_K    = 0.00075; // tiap 1 poin performa ≈ 0.075% waktu lap
+const SUBSTEP   = 0.05;    // detik simulasi per langkah
 
 // ─────────────────────────────────────────────────────────────
 //  TRACK GEOMETRY  (deterministik per sirkuit)
@@ -293,17 +85,19 @@ function stopRaceLoop() { RS.running = false; cancelAnimationFrame(RS.raf); }
 function startRound() {
   const round = CS.currentRound;
   const circuit = CIRCUITS[round];
+  RS.cls = playerCls();
+  const lapReal = circuit.realLap * CLASSES[RS.cls].lapFactor;
   RS.round = round; RS.circuit = circuit; RS.laps = CS.laps;
-  RS.scale = circuit.realLap / SIM_LAP;
+  RS.scale = lapReal / SIM_LAP;
   RS.t = 0; RS.finishedCount = 0; RS.winnerTime = null; RS.done = false; RS.started = false;
   RS.fastest = { time: Infinity, id: null }; RS.leaderId = null; RS.lastLapAnnounced = 0;
   RS.passCooldown = {}; RS.focus = false; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
   document.getElementById('focus-btn').classList.remove('active');
 
   // ── Qualifying ──
-  const quali = CS.riders.map(r => {
+  const quali = C(RS.cls).riders.map(r => {
     const perf = perfOf(r);
-    const lap = circuit.realLap * (1 + (95 - perf) * PERF_K + gauss() * 0.0028);
+    const lap = lapReal * (1 + (95 - perf) * PERF_K + gauss() * 0.0028);
     return { id: r.id, time: lap };
   }).sort((a, b) => a.time - b.time);
 
@@ -332,7 +126,7 @@ function startRound() {
   // ── UI ──
   showScreen('race-screen');
   document.getElementById('race-circuit-name').textContent = `${circuit.name.toUpperCase()} · ${circuit.country.toUpperCase()}`;
-  document.getElementById('race-season-label').textContent = `Musim ${CS.season} (${CS.year})`;
+  document.getElementById('race-season-label').textContent = `${CLASSES[RS.cls].label} · ${CS.year}`;
   document.getElementById('race-round').textContent = round + 1;
   document.getElementById('race-total').textContent = TOTAL_ROUNDS;
   document.getElementById('race-laps-total').textContent = RS.laps;
@@ -412,7 +206,7 @@ function buildTrackSVG(idx) {
   lbl.textContent = 'START / FINISH';
 
   // grid boxes
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < RS.riders.length; k++) {
     const row = Math.floor(k / 3), col = k % 3;
     const dd = -(row * 0.011 + col * 0.0035 + 0.003);
     const p = trackPoint(dd, (col - 1) * 0.9);
@@ -811,19 +605,9 @@ function onRaceFinished() {
   setSpeed(1);
   const finishers = RS.order.map(riderRS).filter(r => !r.crashed);
   const dnfs = RS.order.map(riderRS).filter(r => r.crashed);
-  finishers.forEach((rr, i) => {
-    const r = riderOf(rr.id);
-    const pts = POINTS[i] || 0;
-    r.pts += pts; if (i === 0) r.wins++; if (i < 3) r.podiums++;
-    r.results.push({ round: RS.round, pos: i + 1, pts, grid: rr.grid });
-    teamOf(r.teamId).pts += pts;
-  });
-  dnfs.forEach(rr => { const r = riderOf(rr.id); r.dnf++; r.results.push({ round: RS.round, pos: null, pts: 0, grid: rr.grid, dnf: true }); });
-  riderOf(RS.riders.find(r => r.grid === 1).id).poles++;
-  CS.roundResults.push({
-    round: RS.round, winnerId: finishers[0]?.id, order: finishers.map(r => r.id), dnf: dnfs.map(r => r.id),
-    fastestId: RS.fastest.id, fastest: RS.fastest.time * RS.scale,
-  });
+  const gridOf = {}; RS.riders.forEach(r => { gridOf[r.id] = r.grid; });
+  awardRace(RS.cls, RS.round, finishers.map(r => r.id), dnfs.map(r => r.id), gridOf, RS.fastest.id);
+  CLASS_IDS.filter(c => c !== RS.cls).forEach(c => quickRace(c, RS.round)); // kelas lain di latar belakang
   CS.currentRound++;
   saveGame();
   showResult(finishers, dnfs);
@@ -846,7 +630,7 @@ function showResult(finishers, dnfs) {
   const me = RS.riders.find(r => r.isPlayer);
   const myPos = finishers.findIndex(r => r.isPlayer);
   const myR = playerRider();
-  const champPos = [...CS.riders].sort((a, b) => b.pts - a.pts).findIndex(r => r.isPlayer) + 1;
+  const champPos = standings(RS.cls).findIndex(r => r.isPlayer) + 1;
   document.getElementById('result-my-summary').innerHTML = myPos < 0
     ? `⭐ ${esc(me.name)}: <b class="pos-loss">DNF (crash)</b> · Start P${me.grid} · Klasemen P${champPos} (${myR.pts} poin)`
     : `⭐ ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
@@ -884,292 +668,6 @@ function showResult(finishers, dnfs) {
 function deltaHtml(d) { return d > 0 ? `<span class="pos-gain">▲${d}</span>` : d < 0 ? `<span class="pos-loss">▼${-d}</span>` : `<span class="pos-same">●</span>`; }
 
 // ─────────────────────────────────────────────────────────────
-//  CHAMPIONSHIP SCREEN
-// ─────────────────────────────────────────────────────────────
-function renderChampionshipScreen() {
-  stopRaceLoop();
-  showScreen('championship-screen');
-  const final = CS.currentRound >= TOTAL_ROUNDS;
-  document.getElementById('champ-title').textContent = final ? `🏆 FINAL MUSIM ${CS.season} (${CS.year})` : `KLASEMEN MUSIM ${CS.season} (${CS.year})`;
-  document.getElementById('champ-progress-label').textContent = `Ronde ${CS.currentRound}/${TOTAL_ROUNDS} selesai · ${CS.laps} lap per balapan`;
-
-  // drivers
-  const el = document.getElementById('driver-standings'); el.innerHTML = '';
-  const hdr = document.createElement('div'); hdr.className = 'drv-row drv-head';
-  hdr.innerHTML = `<div></div><div></div><div>PEMBALAP</div><div title="Rating">RTG</div><div>WIN</div><div>POD</div><div>DNF</div><div style="text-align:right">PTS</div>`;
-  el.appendChild(hdr);
-  const sorted = [...CS.riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins);
-  const leaderPts = sorted[0].pts;
-  sorted.forEach((r, i) => {
-    const team = teamOf(r.teamId);
-    const row = document.createElement('div');
-    row.className = 'drv-row' + (r.isPlayer ? ' drv-me' : '') + (i === 0 ? ' drv-leader' : '');
-    row.dataset.teamId = r.teamId;
-    row.innerHTML = `
-      <div class="driver-row-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
-      <div class="res-num sm" style="background:${team.color};color:${textOn(team.color)}">${r.number}</div>
-      <div class="drv-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small class="nat">${esc(r.nat)}</small><small>${team.name}</small></div>
-      <div class="driver-stat">${r.skill}</div>
-      <div class="driver-stat gold">${r.wins}</div>
-      <div class="driver-stat">${r.podiums}</div>
-      <div class="driver-stat">${r.dnf}</div>
-      <div class="driver-pts">${r.pts}<small>${i ? '-' + (leaderPts - r.pts) : ''}</small></div>`;
-    el.appendChild(row);
-  });
-
-  // teams
-  const tl = document.getElementById('team-standings'); tl.innerHTML = '';
-  [...CS.teams].sort((a, b) => b.pts - a.pts).forEach((t, i) => {
-    const riders = CS.riders.filter(r => r.teamId === t.id);
-    const row = document.createElement('div');
-    row.className = 'constructor-row' + (riders.some(r => r.isPlayer) ? ' drv-me' : '');
-    row.innerHTML = `
-      <div class="constructor-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
-      <div style="width:6px;height:30px;border-radius:3px;background:${t.color};box-shadow:0 0 8px ${t.color}"></div>
-      <div class="constructor-name">${t.name}<small>${t.bike} · rating tim ${t.rating} · ${riders.map(r => esc(surname(r.name))).join(' & ')}</small></div>
-      <div class="constructor-pts">${t.pts}</div>`;
-    row.addEventListener('mouseenter', () => document.querySelectorAll('#driver-standings .drv-row[data-team-id]').forEach(d => d.classList.toggle(d.dataset.teamId === t.id ? 'hl' : 'dim', true)));
-    row.addEventListener('mouseleave', () => document.querySelectorAll('#driver-standings .drv-row').forEach(d => d.classList.remove('hl', 'dim')));
-    tl.appendChild(row);
-  });
-
-  // calendar
-  const cl = document.getElementById('circuit-results-list'); cl.innerHTML = '';
-  CIRCUITS.forEach((c, i) => {
-    const res = CS.roundResults.find(r => r.round === i);
-    const row = document.createElement('div'); row.className = 'circuit-result-row';
-    let right = '<span class="circuit-result-pending">—</span>';
-    if (res) {
-      const w = riderOf(res.winnerId), t = w ? teamOf(w.teamId) : null;
-      const me = playerRider(); const myRes = me.results.find(x => x.round === i);
-      right = `<div class="circuit-result-winner">${w ? `<div class="circuit-result-dot" style="background:${t.color}"></div><span>${esc(surname(w.name))}</span>` : ''}
-        <span class="my-res">${myRes ? (myRes.dnf ? 'Anda: DNF' : 'Anda: P' + myRes.pos) : ''}</span></div>`;
-    } else if (i === CS.currentRound) right = `<span class="now-tag">▶ BERIKUTNYA</span>`;
-    row.innerHTML = `<div class="circuit-result-round">${i + 1}</div><div class="circuit-result-name">${c.name} <small>${c.country}</small></div>${right}`;
-    cl.appendChild(row);
-  });
-
-  // history
-  const hl = document.getElementById('career-history');
-  hl.innerHTML = CS.history.length ? CS.history.map(h => `
-    <div class="circuit-result-row"><div class="circuit-result-round">${h.year}</div>
-      <div class="circuit-result-name">🏆 ${esc(h.championName)}</div>
-      <span class="my-res">Anda: P${h.myPos} · ${h.myPts} pts · ${esc(h.myTeam)}</span></div>`).join('')
-    : '<div class="circuit-result-pending" style="padding:6px 2px">Musim pertama karier Anda.</div>';
-
-  // banner & footer
-  const banner = document.getElementById('final-champion-banner');
-  const footer = document.getElementById('champ-footer'); footer.innerHTML = '';
-  if (final) {
-    const champ = sorted[0], t = teamOf(champ.teamId);
-    const myPos = sorted.findIndex(r => r.isPlayer) + 1;
-    banner.classList.remove('hidden');
-    banner.innerHTML = `
-      <div class="fb-label">JUARA DUNIA MOTO3 ${CS.year}</div>
-      <div class="fb-row">
-        <div class="podium-token" style="width:52px;height:52px;background:${t.color};color:${textOn(t.color)}">${champ.number}</div>
-        <div><div class="fb-name">${champ.isPlayer ? '★ ' : ''}${esc(champ.name)}</div><div class="fb-sub">${t.name} · ${champ.pts} PTS · ${champ.wins} kemenangan</div></div>
-        <span style="font-size:46px">🏆</span>
-      </div>
-      <div class="fb-me">${champ.isPlayer ? '🎉 ANDA JUARA DUNIA!' : `Anda finis musim di P${myPos} dengan ${playerRider().pts} poin`}</div>`;
-    footer.appendChild(btn('btn-continue-race', '🔁 BURSA TRANSFER & MUSIM BARU', () => { prepareTransfers(); renderTransferScreen(); }));
-    footer.appendChild(btn('btn-to-home', '🏠 MAIN MENU', renderHome));
-  } else {
-    banner.classList.add('hidden');
-    const c = CIRCUITS[CS.currentRound];
-    footer.appendChild(btn('btn-continue-race', `🏁 BALAPAN — ${c.name.toUpperCase()}`, startRound));
-    footer.appendChild(btn('btn-to-home', '🏠 MAIN MENU', renderHome));
-  }
-}
-function btn(cls, html, fn) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.onclick = fn; return b; }
-
-// ─────────────────────────────────────────────────────────────
-//  TRANSFER MARKET (akhir musim)
-// ─────────────────────────────────────────────────────────────
-function prepareTransfers() {
-  if (CS.phase === 'transfer') return; // sudah disiapkan (mis. setelah load)
-  const sorted = [...CS.riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins);
-  const posOf = (r) => sorted.indexOf(r) + 1;
-  const teamsByRating = [...CS.teams].sort((a, b) => b.rating - a.rating);
-  const teamRank = (id) => teamsByRating.findIndex(t => t.id === id); // 0 = terbaik
-  const me = playerRider();
-  const news = [];
-  const moved = new Set();
-
-  // catat riwayat musim
-  CS.history.push({ season: CS.season, year: CS.year, championId: sorted[0].id, championName: sorted[0].name, myPos: posOf(me), myPts: me.pts, myTeam: teamOf(me.teamId).name });
-  if (sorted[0].isPlayer) news.push({ icon: '🏆', text: `<b>${esc(me.name)}</b> menjadi Juara Dunia Moto3 ${CS.year}!` });
-
-  const swap = (a, b) => { const t = a.teamId; a.teamId = b.teamId; b.teamId = t; moved.add(a.id); moved.add(b.id); };
-
-  // 1) Juara AI naik ke Moto2 (50%) → diganti rookie
-  let rookies = 0;
-  const champ = sorted[0];
-  if (!champ.isPlayer && !champ.protected && Math.random() < 0.5) {
-    news.push({ icon: '⬆️', text: `Juara dunia <b>${esc(champ.name)}</b> naik kelas ke <b>Moto2</b>.` });
-    replaceWithRookie(champ, news); rookies++; moved.add(champ.id);
-  }
-  // 2) Pembalap AI yang tampil jauh di atas level timnya → diincar tim lebih kuat
-  sorted.forEach(r => {
-    if (r.isPlayer || moved.has(r.id)) return;
-    const expected = teamRank(r.teamId) * 2 + 1.5;
-    const pos = posOf(r);
-    if (expected - pos >= 5 && Math.random() < 0.35) {
-      const targets = teamsByRating.filter(t => teamRank(t.id) < teamRank(r.teamId));
-      for (const t of shuffle(targets)) {
-        const cands = CS.riders.filter(x => x.teamId === t.id && !x.isPlayer && !moved.has(x.id) && posOf(x) > pos);
-        if (!cands.length) continue;
-        const out = cands.sort((a, b) => posOf(b) - posOf(a))[0];
-        const fromTeam = teamOf(r.teamId).name;
-        swap(r, out);
-        news.push({ icon: '🔁', text: `<b>${esc(r.name)}</b> (P${pos}) direkrut <b>${t.name}</b>; <b>${esc(out.name)}</b> pindah ke ${fromTeam}.` });
-        break;
-      }
-    }
-  });
-  // 3) Pertukaran acak kecil antar tim selevel (4%)
-  CS.riders.forEach(r => {
-    if (r.isPlayer || moved.has(r.id) || posOf(r) <= 3 || Math.random() > 0.04) return;
-    const near = CS.riders.filter(x => !x.isPlayer && !moved.has(x.id) && x.teamId !== r.teamId && Math.abs(teamRank(x.teamId) - teamRank(r.teamId)) <= 2);
-    if (!near.length) return;
-    const o = pick(near);
-    swap(r, o);
-    news.push({ icon: '🤝', text: `Tukar kursi: <b>${esc(r.name)}</b> ke ${teamOf(r.teamId).name}, <b>${esc(o.name)}</b> ke ${teamOf(o.teamId).name}.` });
-  });
-  // 4) Pembalap terburuk bisa kehilangan kursi (20%)
-  sorted.slice(-3).forEach(r => {
-    if (r.isPlayer || r.protected || moved.has(r.id) || rookies >= 2 || Math.random() > 0.2) return;
-    news.push({ icon: '⬇️', text: `<b>${esc(r.name)}</b> kehilangan kursi di ${teamOf(r.teamId).name}.` });
-    replaceWithRookie(r, news); rookies++; moved.add(r.id);
-  });
-  if (!news.length || news.every(n => n.icon === '🏆')) news.push({ icon: '🔒', text: 'Pasar transfer sepi — semua tim mempertahankan pembalapnya.' });
-
-  // 5) Tawaran untuk pemain
-  const offers = [];
-  const myPos = posOf(me), myRank = teamRank(me.teamId);
-  const expected = myRank * 2 + 1.5;
-  const over = expected - myPos; // positif = tampil di atas level tim
-  const better = teamsByRating.filter(t => teamRank(t.id) < myRank);
-  let nOffers = 0;
-  if (myPos <= 3) nOffers = randInt(1, 2);
-  else if (over >= 6) nOffers = Math.random() < 0.8 ? randInt(1, 2) : 0;
-  else if (over >= 3) nOffers = Math.random() < 0.5 ? 1 : 0;
-  else if (Math.random() < 0.12) nOffers = 1;
-  // tim yang bisa menawar: semakin bagus hasil, semakin tinggi tier-nya
-  const reach = myPos <= 3 ? 0 : myPos <= 6 ? 1 : myPos <= 10 ? 3 : 5;
-  let pool = better.filter(t => teamRank(t.id) >= reach);
-  if (!pool.length) pool = better;
-  if (!pool.length && nOffers) pool = teamsByRating.filter(t => t.id !== me.teamId && Math.abs(teamRank(t.id) - myRank) <= 2);
-  shuffle(pool).slice(0, nOffers).forEach(t => {
-    const seat = CS.riders.filter(x => x.teamId === t.id && !x.isPlayer).sort((a, b) => a.pts - b.pts)[0];
-    if (seat) offers.push({ teamId: t.id, replaceId: seat.id, status: 'open' });
-  });
-
-  // 6) perkembangan rating
-  const progress = [];
-  CS.riders.forEach(r => {
-    const pos = posOf(r);
-    let delta;
-    if (r.isPlayer) delta = randInt(1, 3) + (pos <= 10 ? 1 : 0) + (pos <= 5 ? 1 : 0) + (r.wins > 0 ? 1 : 0);
-    else delta = randInt(-2, 2) + (pos <= 8 ? 1 : 0) - (r.skill > 88 ? 1 : 0);
-    const old = r.skill;
-    r.skill = clamp(r.skill + delta, 62, 96);
-    if (r.isPlayer) progress.push({ old, now: r.skill });
-  });
-  CS.teams.forEach(t => {
-    t.oldRating = t.rating;
-    t.rating = clamp(t.rating + randInt(-2, 2) + (t.pts === Math.max(...CS.teams.map(x => x.pts)) ? 1 : 0), 68, 95);
-  });
-
-  CS.transferNews = news;
-  CS.offers = offers;
-  CS.myProgress = progress[0];
-  CS.phase = 'transfer';
-  saveGame();
-}
-
-function replaceWithRookie(r, news) {
-  const usedNames = CS.riders.map(x => x.name);
-  const usedNums = CS.riders.map(x => x.number);
-  const [name, nat] = pick(ROOKIE_POOL.filter(([n]) => !usedNames.includes(n))) || ['Rookie ' + randInt(1, 99), 'SPA'];
-  let num; do { num = randInt(2, 99); } while (usedNums.includes(num));
-  const team = teamOf(r.teamId);
-  const idx = CS.riders.indexOf(r);
-  const rookie = newRiderObj({ name, number: num, nat, skill: randInt(71, 78), teamId: r.teamId }, CS.nextRiderId++);
-  CS.riders[idx] = rookie;
-  news.push({ icon: '🆕', text: `Rookie <b>${esc(name)}</b> (#${num}, ${nat}) bergabung dengan ${team.name}.` });
-}
-
-function renderTransferScreen() {
-  stopRaceLoop();
-  showScreen('transfer-screen');
-  document.getElementById('transfer-sub').textContent = `Menuju musim ${CS.season + 1} (${CS.year + 1})`;
-  const me = playerRider();
-  const myTeam = teamOf(me.teamId);
-
-  // offers
-  const ol = document.getElementById('offers-list'); ol.innerHTML = '';
-  if (!CS.offers.length) {
-    ol.innerHTML = `<div class="offer-card empty">Belum ada tim yang menawar tahun ini. Anda tetap di <b>${myTeam.name}</b>.<br><small>Finis jauh di atas level tim Anda untuk menarik perhatian tim besar.</small></div>`;
-  }
-  CS.offers.forEach((o, i) => {
-    const t = teamOf(o.teamId), seat = riderOf(o.replaceId);
-    const card = document.createElement('div');
-    card.className = 'offer-card ' + o.status;
-    card.style.setProperty('--tc', t.color);
-    card.innerHTML = `
-      <div class="offer-head"><span class="offer-dot" style="background:${t.color}"></span><b>${t.name}</b><span class="gp-bike">${t.bike}</span></div>
-      <div class="offer-body">
-        Rating tim <b>${t.rating}</b> <span class="vs">vs</span> tim Anda sekarang <b>${myTeam.rating}</b> ${deltaHtml(t.rating - myTeam.rating)}<br>
-        Menggantikan <b>${esc(seat.name)}</b> (P${[...CS.riders].sort((a, b) => b.pts - a.pts).indexOf(seat) + 1}, ${seat.pts} pts) — dia akan pindah ke ${myTeam.name}.
-      </div>
-      <div class="offer-actions">${o.status === 'open' ? `<button class="btn-accept">✔ TERIMA</button><button class="btn-reject">✕ TOLAK</button>`
-        : o.status === 'accepted' ? '<span class="pos-gain">✔ DITERIMA — kontrak ditandatangani!</span>' : o.status === 'void' ? '<span class="pos-same">Gugur (Anda sudah menerima tawaran lain)</span>' : '<span class="pos-loss">✕ Ditolak</span>'}</div>`;
-    if (o.status === 'open') {
-      card.querySelector('.btn-accept').onclick = () => acceptOffer(i);
-      card.querySelector('.btn-reject').onclick = () => { o.status = 'rejected'; saveGame(); renderTransferScreen(); };
-    }
-    ol.appendChild(card);
-  });
-
-  // progress
-  const p = CS.myProgress;
-  document.getElementById('my-progress').innerHTML = `
-    <div class="offer-card"><div class="offer-body">
-      ⭐ <b>${esc(me.name)}</b> #${me.number} — tim: <b>${teamOf(me.teamId).name}</b><br>
-      Rating pembalap: <b>${p ? p.old : me.skill}</b> → <b class="pos-gain">${me.skill}</b> ${p ? deltaHtml(me.skill - p.old) : ''}
-    </div></div>`;
-
-  // news
-  document.getElementById('transfer-news').innerHTML = CS.transferNews.map(n => `<div class="news-row"><span>${n.icon}</span><div>${n.text}</div></div>`).join('')
-    + `<div class="news-row"><span>🔧</span><div>Rating tim diperbarui: ${CS.teams.map(t => `${t.short} ${t.rating}${t.oldRating !== undefined && t.rating !== t.oldRating ? (t.rating > t.oldRating ? '↑' : '↓') : ''}`).join(' · ')}</div></div>`;
-}
-
-function acceptOffer(i) {
-  const o = CS.offers[i];
-  const me = playerRider(), seat = riderOf(o.replaceId);
-  const oldTeam = me.teamId;
-  me.teamId = o.teamId; seat.teamId = oldTeam;
-  o.status = 'accepted';
-  CS.offers.forEach((x, j) => { if (j !== i && x.status === 'open') x.status = 'void'; });
-  CS.transferNews.unshift({ icon: '⭐', text: `<b>${esc(me.name)}</b> resmi bergabung dengan <b>${teamOf(o.teamId).name}</b>! ${esc(seat.name)} pindah ke ${teamOf(oldTeam).name}.` });
-  saveGame();
-  showToast(`✔ Kontrak baru dengan ${teamOf(o.teamId).name}!`);
-  renderTransferScreen();
-}
-
-function startNewSeason() {
-  CS.offers.forEach(o => { if (o.status === 'open') o.status = 'rejected'; });
-  CS.season++; CS.year++;
-  CS.currentRound = 0; CS.roundResults = [];
-  CS.riders.forEach(r => { r.pts = 0; r.wins = 0; r.podiums = 0; r.poles = 0; r.dnf = 0; r.results = []; });
-  CS.teams.forEach(t => { t.pts = 0; delete t.oldRating; });
-  CS.phase = 'season'; CS.transferNews = null; CS.offers = null; CS.myProgress = null;
-  saveGame();
-  renderChampionshipScreen();
-}
-
-// ─────────────────────────────────────────────────────────────
 //  TOAST
 // ─────────────────────────────────────────────────────────────
 function showToast(msg) {
@@ -1187,7 +685,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-new-game').onclick = () => { showScreen('setup-screen'); buildSetupUI(); };
   document.getElementById('btn-load-game').onclick = renderSavedGamesList;
   document.getElementById('btn-back-home').onclick = renderHome;
-  ['my-name', 'my-number', 'my-nat'].forEach(id => document.getElementById(id).addEventListener('input', buildSetupUI));
+  ['my-name', 'my-number', 'my-nat', 'my-age'].forEach(id => document.getElementById(id).addEventListener('input', buildSetupUI));
   document.getElementById('start-btn').onclick = initNewCareer;
 
   document.querySelectorAll('.spd-btn[data-speed]').forEach(b => b.onclick = () => setSpeed(Number(b.dataset.speed)));
@@ -1205,6 +703,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('view-champ-btn').onclick = () => { document.getElementById('result-overlay').classList.add('hidden'); renderChampionshipScreen(); };
   document.getElementById('champ-home-btn').onclick = renderHome;
   document.getElementById('start-season-btn').onclick = startNewSeason;
+  document.getElementById('retire-btn').onclick = retirePlayer;
+  document.getElementById('career-home-btn').onclick = renderHome;
 
   document.addEventListener('keydown', (e) => {
     if (!document.getElementById('race-screen').classList.contains('active') || e.target.tagName === 'INPUT') return;

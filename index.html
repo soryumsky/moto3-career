@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Moto3 Career Championship</title>
+  <title>Road to MotoGP — Career</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="race.css" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
@@ -16,15 +16,15 @@
     <div class="home-container">
       <div class="logo-wrap">
         <span class="logo-icon">🏁</span>
-        <h1 class="logo-title">MOTO3</h1>
-        <span class="logo-subtitle">CAREER CHAMPIONSHIP</span>
+        <h1 class="logo-title">ROAD TO MOTOGP</h1>
+        <span class="logo-subtitle">MOTO3 · MOTO2 · MOTOGP CAREER</span>
       </div>
       <div class="home-buttons">
         <button class="btn-home" id="btn-new-game">
           <span class="btn-home-icon">🚀</span>
           <div>
             <div class="btn-home-label">NEW GAME</div>
-            <div class="btn-home-sub">Mulai karier baru di grid Moto3</div>
+            <div class="btn-home-sub">Mulai dari Moto3, kejar MotoGP</div>
           </div>
         </button>
         <button class="btn-home btn-home-secondary" id="btn-load-game">
@@ -49,7 +49,7 @@
           <div class="logo-wrap" style="margin-top:0">
             <h1 class="logo-title" style="font-size:clamp(26px,4vw,46px)">NEW CAREER</h1>
           </div>
-          <p class="setup-desc">19 pembalap grid Moto3 2026 sudah terisi otomatis. Anda tinggal isi <strong>nama &amp; nomor</strong> — motor dikendarai AI.</p>
+          <p class="setup-desc">Grid 2026 Moto3, Moto2 &amp; MotoGP terisi otomatis. Anda tinggal isi <strong>nama, nomor &amp; usia</strong> — motor dikendarai AI.</p>
         </div>
 
         <div class="my-rider-card">
@@ -64,6 +64,9 @@
             <label class="sm">Negara
               <input class="input-field num-input" id="my-nat" maxlength="3" value="INA" />
             </label>
+            <label class="sm">Usia
+              <input class="input-field num-input" id="my-age" type="number" min="15" max="22" value="17" />
+            </label>
             <label>Panjang balapan
               <select class="input-field" id="race-laps">
                 <option value="6">Pendek — 6 lap</option>
@@ -75,7 +78,7 @@
           <div class="my-rider-note" id="my-rider-note"></div>
         </div>
 
-        <div class="grid-preview-title">GRID MOTO3 · TIM DIURUTKAN DARI YANG TERKUAT</div>
+        <div class="grid-preview-title">GRID MOTO3 (KELAS AWAL ANDA) · TIM DIURUTKAN DARI YANG TERKUAT · RATING &amp; USIA</div>
         <div class="grid-preview" id="grid-preview"></div>
 
         <div class="setup-footer">
@@ -190,6 +193,7 @@
       <div class="header-right"></div>
     </header>
     <div id="final-champion-banner" class="final-banner hidden"></div>
+    <div class="class-tabs" id="class-tabs"></div>
     <div class="champ-layout">
       <div class="champ-section">
         <div class="champ-section-title">🏍️ KLASEMEN PEMBALAP</div>
@@ -231,9 +235,22 @@
     </div>
     <div class="champ-footer">
       <button class="btn-continue-race" id="start-season-btn">🚀 MULAI MUSIM BARU</button>
+      <button class="btn-to-home btn-retire" id="retire-btn">🏁 PENSIUN</button>
     </div>
   </div>
 
+  <!-- ═════════════ CAREER SUMMARY ═════════════ -->
+  <div id="career-screen" class="screen">
+    <header class="game-header">
+      <div class="header-left"><button id="career-home-btn" class="btn-exit">🏠 MENU</button></div>
+      <div class="header-center"><div class="circuit-name">🏁 RINGKASAN KARIER</div></div>
+      <div class="header-right"></div>
+    </header>
+    <div class="career-scroll"><div id="career-content" class="career-content"></div></div>
+  </div>
+
+  <script src="data.js"></script>
   <script src="script.js"></script>
+  <script src="career.js"></script>
 </body>
 </html>

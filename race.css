@@ -206,3 +206,38 @@ select.input-field { cursor: pointer; }
   .tw-row { grid-template-columns: 24px 4px 24px 1fr 0 62px; }
   .tw-chg { display: none; }
 }
+
+/* ═══════════ v3: kelas, karier, pensiun ═══════════ */
+.cls-pill { display: inline-block; font-family: 'Orbitron', sans-serif; font-size: 9px; font-weight: 700; letter-spacing: .08em; padding: 2px 7px; border-radius: 10px; border: 1px solid var(--cc); color: var(--cc); background: color-mix(in srgb, var(--cc) 14%, transparent); white-space: nowrap; vertical-align: middle; }
+.class-tabs { display: flex; gap: 8px; justify-content: center; padding: 12px 24px 0; flex-shrink: 0; }
+.cls-tab { padding: 9px 22px; background: var(--bg-card2); border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-secondary); font-family: 'Orbitron', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .1em; cursor: pointer; transition: all .15s; }
+.cls-tab:hover { border-color: var(--cc); color: var(--text-primary); }
+.cls-tab.active { background: color-mix(in srgb, var(--cc) 22%, var(--bg-card2)); border-color: var(--cc); color: #fff; box-shadow: 0 0 14px color-mix(in srgb, var(--cc) 40%, transparent); }
+.drv-row { grid-template-columns: 26px 32px 1fr 34px 34px 34px 34px 56px; }
+.fb-champs { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 6px 0; }
+.fb-champ { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 170px; padding: 10px 14px; border: 1px solid var(--cc); border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.fb-champ.is-me { box-shadow: 0 0 22px #ffd70088; border-color: #ffd700; }
+.fb-champ .fb-name { font-size: 15px; }
+.fb-cls { font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: .2em; color: var(--cc); }
+.news-cls { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .15em; color: var(--cc); margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 1px solid color-mix(in srgb, var(--cc) 40%, transparent); }
+.news-cls:first-child { margin-top: 0; }
+.offer-card.promo.open { border-color: #ffd700; box-shadow: 0 0 26px rgba(255, 215, 0, .25); }
+.btn-retire { border-color: #ff7b7b; color: #ff9a9a; }
+#start-season-btn:disabled { cursor: not-allowed; }
+
+.career-scroll { flex: 1; overflow-y: auto; }
+.career-content { max-width: 900px; margin: 0 auto; padding: 26px 24px 50px; }
+.cs-hero { display: flex; align-items: center; gap: 20px; padding: 20px 24px; border-radius: 14px; border: 1px solid #ffd70088; background: linear-gradient(135deg, rgba(255, 215, 0, .12), rgba(0, 0, 0, .2)); }
+.cs-num { width: 78px; height: 78px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900; border: 3px solid #ffd700; box-shadow: 0 0 24px rgba(255, 215, 0, .5); flex-shrink: 0; }
+.cs-name { font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900; color: #ffd700; }
+.cs-sub { color: var(--text-secondary); font-weight: 600; margin-top: 2px; }
+.cs-verdict { margin-top: 8px; font-family: 'Orbitron', sans-serif; font-size: 13px; letter-spacing: .12em; color: var(--accent); }
+.cs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 18px; }
+.cs-stat { background: var(--bg-card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+.cs-stat b { display: block; font-family: 'Orbitron', sans-serif; font-size: 24px; color: var(--text-primary); }
+.cs-stat span { font-size: 11px; letter-spacing: .08em; color: var(--text-secondary); text-transform: uppercase; font-weight: 700; }
+.cs-best { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.cs-row { display: grid; grid-template-columns: 60px 46px 90px 1fr 60px 44px 44px 54px; gap: 8px; align-items: center; padding: 7px 12px; background: var(--bg-card2); border: 1px solid var(--border); border-radius: 7px; margin-bottom: 4px; font-size: 13px; }
+.cs-row > div:nth-child(n+5) { text-align: right; font-family: 'Share Tech Mono', monospace; }
+.cs-head { background: transparent; border-color: transparent; font-family: 'Orbitron', sans-serif; font-size: 9px; letter-spacing: .12em; color: var(--text-dim); }
+.cs-title { border-color: #ffd700; background: rgba(255, 215, 0, .1); }
