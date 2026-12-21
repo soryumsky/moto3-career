@@ -39,24 +39,57 @@ const PERF_K    = 0.00075; // tiap 1 poin performa ≈ 0.075% waktu lap
 const SUBSTEP   = 0.05;    // detik simulasi per langkah
 
 // ─────────────────────────────────────────────────────────────
+//  STRATEGI BALAPAN (hanya pembalap Anda; AI selalu "normal")
+//  pace    : bonus/penalti performa (poin, sama skala dengan rating)
+//  wear    : pemakaian ban sepanjang 1 balapan penuh (0.7 = sisa 30%)
+//  mistake : pengali peluang melebar   · crash : pengali peluang crash
+//  attack  : pengali peluang menyalip  · defend: seberapa sulit Anda disalip
+// ─────────────────────────────────────────────────────────────
+const STRATEGIES = {
+  aman: {
+    icon: '🛡️', label: 'Aman', key: 'Q',
+    pace: -2.0, wear: 0.55, mistake: 0.5, crash: 0.3, attack: 0.7, defend: 0.85,
+    plus: ['Risiko crash sangat kecil', 'Jarang melakukan kesalahan'],
+    minus: ['Lebih lambat', 'Sulit menyalip, lebih mudah disalip'],
+  },
+  ban: {
+    icon: '🛞', label: 'Jaga Ban', key: 'W',
+    pace: -1.5, wear: 0.3, mistake: 0.9, crash: 0.8, attack: 0.8, defend: 0.75,
+    plus: ['Ban hampir tidak aus', 'Simpan ban untuk serangan akhir'],
+    minus: ['Sedikit lebih lambat', 'Paling mudah disalip'],
+  },
+  normal: {
+    icon: '⚖️', label: 'Normal', key: 'E',
+    pace: 0, wear: 0.7, mistake: 1, crash: 1, attack: 1, defend: 1,
+    plus: ['Seimbang', 'Ban cukup sampai finis'],
+    minus: ['Tidak ada keunggulan khusus'],
+  },
+  agresif: {
+    icon: '🔥', label: 'Agresif', key: 'R',
+    pace: 4.0, wear: 1.5, mistake: 1.4, crash: 2.3, attack: 1.6, defend: 1.3,
+    plus: ['Jauh lebih cepat', 'Mudah menyalip, sulit disalip'],
+    minus: ['Ban habis sebelum finis jika dipakai terus', 'Risiko crash 2× lipat'],
+  },
+};
+const STRAT_IDS = ['aman', 'ban', 'normal', 'agresif'];
+const TYRE_LOW = 30;            // di bawah ini ban mulai kehilangan grip
+const TYRE_MAX_PEN = 9;         // penalti performa maksimum saat ban 0%
+const stratOf = (r) => STRATEGIES[r.strat] || STRATEGIES.normal;
+const tyrePenalty = (r) => (r.tyre === undefined || r.tyre >= TYRE_LOW) ? 0 : (TYRE_LOW - r.tyre) / TYRE_LOW * TYRE_MAX_PEN;
+
+// ─────────────────────────────────────────────────────────────
 //  TRACK GEOMETRY  (deterministik per sirkuit)
 // ─────────────────────────────────────────────────────────────
+// Bentuk lintasan dari data sirkuit (data.js), diskalakan tanpa distorsi ke area 1000×600.
 function buildTrackPath(idx) {
-  const rnd = mulberry32(1234 + idx * 7919);
-  const N = 11 + Math.floor(rnd() * 5);
-  const ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28];
-  const a2 = 0.14 + rnd() * 0.16, a3 = 0.08 + rnd() * 0.12, a5 = 0.02 + rnd() * 0.06;
-  let pts = [];
-  for (let i = 0; i < N; i++) {
-    const t = (i / N) * Math.PI * 2 + (rnd() - 0.5) * 0.18;
-    const r = 1 + a2 * Math.sin(2 * t + ph[0]) + a3 * Math.sin(3 * t + ph[1]) + a5 * Math.sin(5 * t + ph[2]) + (rnd() - 0.5) * 0.14;
-    pts.push([Math.cos(t) * r, Math.sin(t) * r]);
-  }
-  // normalise into box
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const shape = CIRCUITS[idx].shape;
+  const xs = shape.map(p => p[0]), ys = shape.map(p => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  pts = pts.map(([x, y]) => [70 + (x - minX) / (maxX - minX) * 860, 60 + (y - minY) / (maxY - minY) * 480]);
-  // Catmull-Rom → cubic bezier (closed)
+  const k = Math.min(860 / (maxX - minX), 480 / (maxY - minY));
+  const ox = 500 - (minX + maxX) / 2 * k, oy = 300 - (minY + maxY) / 2 * k;
+  const pts = shape.map(([x, y]) => [ox + x * k, oy + y * k]);
+  const N = pts.length;
+  // Catmull-Rom → cubic bezier (tertutup)
   let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
   for (let i = 0; i < N; i++) {
     const p0 = pts[(i - 1 + N) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N];
@@ -65,6 +98,70 @@ function buildTrackPath(idx) {
     d += ` C ${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
   }
   return d + ' Z';
+}
+
+// Motegi: jembatan pada persilangan lintasan angka delapan (bagian kedua lewat di atas).
+function drawBridge(svg, center) {
+  const S = RS.samples, N = S.length;
+  let best = null;
+  for (let i = 0; i < N; i += 3) for (let j = i + N / 4; j < N - 20; j += 3) {
+    const dx = S[i][0] - S[j][0], dy = S[i][1] - S[j][1], dd = dx * dx + dy * dy;
+    if (!best || dd < best.dd) best = { dd, i, j };
+  }
+  if (!best || best.dd > 400) return;
+  const j = best.j, a = S[(j - 14 + N) % N], b = S[(j + 14) % N];
+  const seg = `M ${a[0]} ${a[1]} L ${S[j][0]} ${S[j][1]} L ${b[0]} ${b[1]}`;
+  svgEl('path', { d: seg, stroke: '#000', 'stroke-width': 44, fill: 'none', opacity: .55, 'stroke-linecap': 'butt' }, svg);
+  svgEl('path', { d: seg, stroke: '#2b3350', 'stroke-width': 30, fill: 'none', 'stroke-linecap': 'butt' }, svg);
+  svgEl('path', { d: seg, stroke: '#9aa6c8', 'stroke-width': 34, fill: 'none', 'stroke-dasharray': '2 6', opacity: .5, 'stroke-linecap': 'butt' }, svg);
+}
+
+// Pemandangan khas tiap sirkuit, digambar di belakang lintasan dan tidak menimpa aspal.
+function buildScenery(svg, before, idx) {
+  const th = CIRCUITS[idx].theme;
+  const rnd = mulberry32(777 + idx * 131);
+  const g = svgEl('g', { class: 'scenery' });
+  svg.insertBefore(g, before);
+  svgEl('rect', { x: -600, y: -600, width: 2200, height: 1800, fill: th.bg }, g);
+  const S = RS.samples;
+  const clearOf = (x, y, r) => { for (let i = 0; i < S.length; i += 6) { const dx = S[i][0] - x, dy = S[i][1] - y; if (dx * dx + dy * dy < r * r) return false; } return true; };
+  const scatter = (n, r, draw) => { let placed = 0, tries = 0; while (placed < n && tries++ < n * 30) { const x = rnd() * 1000, y = rnd() * 600; if (clearOf(x, y, r)) { draw(x, y); placed++; } } };
+  const sea = (side) => {
+    const path = side === 'bottom' ? 'M -600 560 Q 250 530 500 556 T 1600 548 L 1600 1200 L -600 1200 Z'
+      : side === 'top' ? 'M -600 34 Q 250 60 500 30 T 1600 40 L 1600 -600 L -600 -600 Z'
+      : 'M 968 -600 Q 940 150 966 300 T 960 1200 L 1600 1200 L 1600 -600 Z';
+    svgEl('path', { d: path, fill: '#0b3a5c' }, g);
+    for (let i = 0; i < 18; i++) {
+      const x = rnd() * 1000, y = rnd() * 600;
+      const inSea = side === 'bottom' ? y > 566 : side === 'top' ? y < 26 : x > 975;
+      if (inSea) svgEl('path', { d: `M ${x} ${y} q 8 -5 16 0 t 16 0`, stroke: '#4fa3d6', 'stroke-width': 1.5, fill: 'none', opacity: .6 }, g);
+    }
+  };
+  switch (th.scenery) {
+    case 'trees': case 'forest': case 'cypress':
+      scatter(th.scenery === 'forest' ? 110 : 60, 40, (x, y) => {
+        if (th.scenery === 'cypress') svgEl('ellipse', { cx: x, cy: y, rx: 4, ry: 11, fill: '#0c2a12', stroke: '#16401c' }, g);
+        else svgEl('circle', { cx: x, cy: y, r: 6 + rnd() * 7, fill: rnd() < .5 ? '#0d2b12' : '#113516', opacity: .9 }, g);
+      }); break;
+    case 'olives': case 'shrubs':
+      scatter(70, 36, (x, y) => svgEl('circle', { cx: x, cy: y, r: 3 + rnd() * 4, fill: th.scenery === 'olives' ? '#3b4a22' : '#4a4422', opacity: .8 }, g)); break;
+    case 'fields':
+      for (let i = 0; i < 8; i++) svgEl('rect', { x: rnd() * 900 - 50, y: rnd() * 560 - 20, width: 120 + rnd() * 160, height: 50 + rnd() * 80, fill: rnd() < .5 ? '#16220e' : '#1a2a10', transform: `rotate(${rnd() * 30 - 15})` }, g);
+      break;
+    case 'stands':
+      scatter(16, 58, (x, y) => svgEl('rect', { x: x - 22, y: y - 6, width: 44, height: 12, rx: 2, fill: '#262f4a', stroke: '#3a4670' }, g)); break;
+    case 'lights':
+      scatter(46, 34, (x, y) => { svgEl('circle', { cx: x, cy: y, r: 9, fill: '#fff5c0', opacity: .08 }, g); svgEl('circle', { cx: x, cy: y, r: 2, fill: '#fff2a8' }, g); }); break;
+    case 'runway':
+      [[ -40, 120, 1080, 26, 8 ], [ 140, -40, 26, 700, -12 ]].forEach(([x, y, w, h, r]) => svgEl('rect', { x, y, width: w, height: h, fill: '#1d2330', transform: `rotate(${r} 500 300)` }, g));
+      break;
+    case 'mountains':
+      for (let i = 0; i < 7; i++) { const x = rnd() * 1000, y = rnd() * 600; if (clearOf(x, y, 70)) svgEl('path', { d: `M ${x - 40} ${y + 20} L ${x} ${y - 28} L ${x + 40} ${y + 20} Z`, fill: '#16261a', stroke: '#22382a' }, g); }
+      break;
+    case 'sea-bottom': sea('bottom'); scatter(24, 40, (x, y) => { if (y < 540) svgEl('text', { x, y, 'font-size': 14, opacity: .7 }, g).textContent = '🌴'; }); break;
+    case 'sea-top': sea('top'); break;
+    case 'sea-right': sea('right'); break;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -119,6 +216,9 @@ function startRound() {
       lapStart: 0, lastLap: null, bestLap: Infinity, lapsDone: 0,
       crashRate: clamp(0.03 * (1 + (85 - r.skill) / 25), 0.012, 0.07),
       mistakeRate: clamp(0.35 * (1 + (85 - r.skill) / 30), 0.1, 0.7),
+      strat: r.isPlayer ? (STRATEGIES[CS.strategy] ? CS.strategy : 'normal') : 'normal',
+      tyre: 100, tyreWarn: 0, stratLaps: {},
+      aggr: r.isPlayer ? 0.5 : riderAggression(r), nextDecide: 0, lastMsgT: -99,
     };
   });
   RS.order = RS.riders.map(r => r.id);
@@ -136,15 +236,21 @@ function startRound() {
   setSpeed(1);
   buildTrackSVG(round);
   buildTower();
+  buildStrategyBar();
   renderFrame(true);
   updateTower(); updateMeCard();
   document.getElementById('race-clock').textContent = '0:00.0';
   showQualifying(quali);
 }
 
+function circuitTraits(c) {
+  const lvl = (v, lo, hi) => v >= hi ? 'tinggi' : v <= lo ? 'rendah' : 'normal';
+  return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span></div>`;
+}
+
 function showQualifying(quali) {
   const circuit = RS.circuit;
-  document.getElementById('qual-circuit').textContent = `Ronde ${RS.round + 1} — ${circuit.name} (${circuit.country})`;
+  document.getElementById('qual-circuit').innerHTML = `Ronde ${RS.round + 1} — ${circuit.name} (${circuit.country})${circuitTraits(circuit)}`;
   const list = document.getElementById('qual-list');
   list.innerHTML = '';
   const poleT = quali[0].time;
@@ -163,6 +269,7 @@ function showQualifying(quali) {
   });
   const myIdx = quali.findIndex(q => riderOf(q.id).isPlayer);
   document.getElementById('qual-my-summary').innerHTML = `⭐ Anda start dari <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1}`;
+  buildStrategyPicker();
   document.getElementById('qual-overlay').classList.remove('hidden');
 }
 
@@ -185,7 +292,8 @@ function buildTrackSVG(idx) {
     </pattern>
     <radialGradient id="meGlow"><stop offset="0%" stop-color="#ffd700" stop-opacity=".9"/><stop offset="100%" stop-color="#ffd700" stop-opacity="0"/></radialGradient>
     <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>`;
-  svgEl('path', { d, class: 'trk-grass' }, svg);
+  const th = CIRCUITS[idx].theme;
+  const grassEl = svgEl('path', { d, class: 'trk-grass', style: `stroke:${th.grass}` }, svg);
   svgEl('path', { d, class: 'trk-kerb' }, svg);
   svgEl('path', { d, class: 'trk-asphalt' }, svg);
   const center = svgEl('path', { d, class: 'trk-center' }, svg);
@@ -196,6 +304,8 @@ function buildTrackSVG(idx) {
   RS.samples = [];
   for (let i = 0; i < N; i++) { const p = center.getPointAtLength((i / N) * L); RS.samples.push([p.x, p.y]); }
   RS.trackLen = L;
+  buildScenery(svg, grassEl, idx);
+  if (idx === CIRCUITS.findIndex(c => c.name === 'Motegi')) drawBridge(svg, center);
 
   // start / finish line
   const [x0, y0] = RS.samples[0], [x1, y1] = RS.samples[3];
@@ -275,7 +385,7 @@ function buildTower() {
       <span class="tw-pos"></span>
       <span class="tw-bar" style="background:${team.color}"></span>
       <span class="tw-num" style="color:${team.color}">${rr.number}</span>
-      <span class="tw-name">${rr.isPlayer ? '★ ' : ''}${esc(surname(rr.name)).toUpperCase()}</span>
+      <span class="tw-name"><i class="tw-strat"></i>${rr.isPlayer ? '★ ' : ''}${esc(surname(rr.name)).toUpperCase()}</span>
       <span class="tw-chg"></span>
       <span class="tw-gap"></span>`;
     list.appendChild(row);
@@ -310,6 +420,10 @@ function updateTower() {
     const delta = rr.grid - (i + 1);
     if (!RS.started || rr.crashed) chg.innerHTML = '';
     else chg.innerHTML = delta > 0 ? `<span class="pos-gain">▲${delta}</span>` : delta < 0 ? `<span class="pos-loss">▼${-delta}</span>` : '<span class="pos-same">–</span>';
+    // ikon strategi (Normal tidak ditampilkan) + peringatan ban
+    const st = row.querySelector('.tw-strat');
+    const icon = !RS.started || rr.crashed || rr.finished ? '' : (rr.tyre < TYRE_LOW ? '⚠️' : rr.strat !== 'normal' ? STRATEGIES[rr.strat].icon : '');
+    if (st.textContent !== icon) { st.textContent = icon; st.title = icon ? (rr.tyre < TYRE_LOW ? `Ban ${Math.round(rr.tyre)}%` : STRATEGIES[rr.strat].label) : ''; }
     row.classList.toggle('tw-out', rr.crashed);
     row.classList.toggle('tw-fin', rr.finished);
     if (rr.flash > 0) { row.classList.add(rr.flashUp ? 'flash-up' : 'flash-down'); }
@@ -354,6 +468,7 @@ function updateMeCard() {
       <div><label>Lap terakhir</label><b>${me.lastLap ? fmtTime(me.lastLap * RS.scale) : '—'}</b></div>
       <div><label>Lap terbaik</label><b>${isFinite(me.bestLap) ? fmtTime(me.bestLap * RS.scale) : '—'}</b></div>
     </div>`;
+  updateStratUI();
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -435,6 +550,9 @@ function simStep(dt, verbose) {
     // noise performa yang halus (Ornstein–Uhlenbeck)
     r.noise += (-r.noise * 0.6 * dt) + gauss() * 0.0045 * Math.sqrt(dt);
     let v = r.baseV * (1 + r.noise);
+    if (!r.isPlayer && T >= r.nextDecide) aiDecide(r, i > 0 ? active[i - 1] : null, active[i + 1] || null, T, verbose);
+    const S = stratOf(r);
+    v *= 1 + (S.pace - tyrePenalty(r)) * PERF_K;
 
     // start: reaksi + akselerasi
     if (T < r.reaction) v = 0;
@@ -442,7 +560,7 @@ function simStep(dt, verbose) {
 
     // kesalahan kecil (melebar)
     if (r.mistakeT > 0) { r.mistakeT -= dt; v *= 0.55; }
-    else if (T > 4 && Math.random() < r.mistakeRate / raceDur * dt) {
+    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.tyre < 15 ? 1.6 : 1) / raceDur * dt) {
       r.mistakeT = rand(0.5, 1.4);
       if (verbose && (r.isPlayer || r.rank <= 6)) addLog(`😬 ${nm(r)} melebar di tikungan, kehilangan waktu!`, 'log-warn');
     }
@@ -456,12 +574,12 @@ function simStep(dt, verbose) {
         const vAhead = ahead.baseV * (1 + ahead.noise) * (ahead.mistakeT > 0 ? 0.55 : 1);
         if (v > vAhead && r.passing <= 0) {
           // coba menyalip
-          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2);
+          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend * (RS.circuit.pass || 1);
           if (Math.random() < rate * dt) r.passing = 1.2;
           else v = Math.min(v, vAhead * 1.0004);          // tertahan di belakang — duel!
         }
         // risiko crash saat bertarung ketat
-        if (Math.random() < r.crashRate / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
+        if (Math.random() < r.crashRate * S.crash / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
       }
     }
     // tidak boleh "menembus" motor di depan kecuali sedang menyalip
@@ -472,7 +590,7 @@ function simStep(dt, verbose) {
     if (r.passing > 0) r.passing -= dt;
 
     // crash acak
-    if (T > 3 && Math.random() < r.crashRate / raceDur * dt) { crashRider(r, verbose); continue; }
+    if (T > 3 && Math.random() < r.crashRate * S.crash / raceDur * dt) { crashRider(r, verbose); continue; }
 
     // lane drift supaya rombongan tidak menumpuk satu titik
     if (Math.random() < dt * 0.5) r.laneT = rand(-1.2, 1.2);
@@ -480,6 +598,7 @@ function simStep(dt, verbose) {
 
     const prevLap = Math.floor(r.d);
     r.d += v * dt;
+    if (r.d > 0) wearTyre(r, v * dt, verbose);
     const newLap = Math.floor(r.d);
     if (newLap > prevLap && newLap >= 1) {
       const lt = T - r.lapStart;
@@ -540,6 +659,105 @@ function simStep(dt, verbose) {
     RS.done = true;
     if (verbose) setTimeout(() => { if (RS.running) onRaceFinished(); }, 1500);
   }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  STRATEGI: ban, pilihan sebelum start & saat balapan
+// ─────────────────────────────────────────────────────────────
+function wearTyre(r, dist, verbose) {
+  const S = stratOf(r);
+  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1));
+  r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
+  if (!verbose || !r.isPlayer) return;
+  if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); }
+  if (r.tyre < 8 && r.tyreWarn < 2) { r.tyreWarn = 2; addLog('🛞 Ban Anda <b>habis</b>! Kecepatan turun drastis.', 'log-crash'); }
+}
+
+// Karakter pembalap AI (0 = sabar/hati-hati, 1 = sangat agresif), tetap per nama.
+function riderAggression(r) {
+  let h = 2166136261;
+  for (const ch of r.name) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+// Keputusan strategi pembalap AI — dievaluasi tiap ±0.6 detik simulasi.
+function aiDecide(r, ahead, behind, T, verbose) {
+  r.nextDecide = T + 0.5 + Math.random() * 0.3;
+  if (!RS.started || T < 2) return;
+  const left = clamp(1 - r.d / RS.laps, 0, 1);                       // sisa balapan (0..1)
+  const toSec = (dd, ref) => dd / ref.baseV * RS.scale;               // jarak → detik
+  const gapA = ahead ? toSec(ahead.d - r.d, r) : Infinity;
+  const gapB = behind ? toSec(r.d - behind.d, behind) : Infinity;
+  const tyreAtEnd = (id) => r.tyre - left * 100 * STRATEGIES[id].wear * (RS.circuit.wear || 1);
+  const prev = r.strat;
+  let s;
+  if (r.tyre < 22 && left > 0.12) s = 'ban';                                         // ban kritis: selamatkan
+  else if (left < 0.22 + r.aggr * 0.2 && tyreAtEnd('agresif') > 8 && (gapA < 1.2 || gapB < 0.6)) s = 'agresif'; // serangan akhir
+  else if (r.rank === 1 && gapB > 2.5 && left < 0.6) s = 'aman';                     // memimpin jauh: amankan
+  else if (left > 0.88 && r.aggr > 0.7) s = 'agresif';                               // tipe agresif: gas sejak start
+  else if (r.aggr < 0.3 && left > 0.45) s = 'ban';                                   // tipe sabar: simpan ban dulu
+  else s = tyreAtEnd('normal') < 22 ? 'ban' : 'normal';
+  r.strat = s;
+  if (!verbose || s === prev || T - r.lastMsgT < 8) return;
+  const me = RS.riders.find(x => x.isPlayer);
+  const relevant = r.rank <= 5 || Math.abs(r.rank - me.rank) <= 1;
+  if (!relevant) return;
+  if (s === 'agresif' && left < 0.45) { r.lastMsgT = T; addLog(`🔥 ${nm(r)} mulai <b>menyerang</b>!`, Math.abs(r.rank - me.rank) <= 1 ? 'log-warn' : ''); }
+  else if (s === 'ban' && r.tyre < 30) { r.lastMsgT = T; addLog(`🛞 Ban ${nm(r)} mulai habis, ia memperlambat tempo.`); }
+  else if (s === 'aman' && r.rank === 1) { r.lastMsgT = T; addLog(`🛡️ ${nm(r)} mengamankan keunggulannya di depan.`); }
+}
+
+function setStrategy(id, fromRace = true) {
+  if (!STRATEGIES[id]) return;
+  const me = RS.riders.find(r => r.isPlayer);
+  if (!me || me.strat === id) { updateStratUI(); return; }
+  me.strat = id;
+  CS.strategy = id; // jadi pilihan awal di balapan berikutnya
+  const S = STRATEGIES[id];
+  if (fromRace && RS.started && !me.finished && !me.crashed) addLog(`📻 Strategi diubah: <b>${S.icon} ${S.label}</b>`, 'log-me');
+  updateStratUI();
+}
+
+function buildStrategyPicker() {
+  const me = RS.riders.find(r => r.isPlayer);
+  const box = document.getElementById('qual-strat');
+  box.innerHTML = `<div class="strat-pick-title">📻 STRATEGI BALAPAN <span>— bisa diganti kapan saja selama balapan</span></div>
+    <div class="strat-cards">${STRAT_IDS.map(id => {
+      const S = STRATEGIES[id];
+      return `<button class="strat-card ${me.strat === id ? 'active' : ''}" data-strat="${id}">
+        <div class="sc-head"><span class="sc-icon">${S.icon}</span><b>${S.label}</b></div>
+        <ul>${S.plus.map(t => `<li class="sc-plus">${t}</li>`).join('')}${S.minus.map(t => `<li class="sc-minus">${t}</li>`).join('')}</ul>
+      </button>`;
+    }).join('')}</div>`;
+  box.querySelectorAll('.strat-card').forEach(b => b.onclick = () => {
+    setStrategy(b.dataset.strat, false);
+    box.querySelectorAll('.strat-card').forEach(x => x.classList.toggle('active', x === b));
+  });
+}
+
+function buildStrategyBar() {
+  const bar = document.getElementById('strat-bar');
+  bar.innerHTML = STRAT_IDS.map(id => {
+    const S = STRATEGIES[id];
+    return `<button class="strat-btn strat-${id}" data-strat="${id}" title="${S.label} (${S.key})"><span>${S.icon}</span><em>${S.label}</em></button>`;
+  }).join('') + `<div class="tyre-gauge" title="Kondisi ban"><span class="tyre-ico">🛞</span><div class="tyre-track"><div class="tyre-fill" id="tyre-fill"></div></div><b id="tyre-pct">100%</b></div>`;
+  bar.querySelectorAll('.strat-btn').forEach(b => b.onclick = () => setStrategy(b.dataset.strat));
+}
+
+function updateStratUI() {
+  const me = RS.riders.find(r => r.isPlayer);
+  if (!me) return;
+  document.querySelectorAll('#strat-bar .strat-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.strat === me.strat);
+    b.disabled = me.crashed || me.finished;
+  });
+  const fill = document.getElementById('tyre-fill'), pct = document.getElementById('tyre-pct');
+  if (!fill) return;
+  const t = Math.round(me.tyre);
+  fill.style.width = `${t}%`;
+  fill.style.background = t >= 50 ? '#4cdf7a' : t >= TYRE_LOW ? '#ffb703' : '#ff4d4d';
+  pct.textContent = `${t}%`;
+  pct.classList.toggle('tyre-bad', t < TYRE_LOW);
 }
 
 function crashRider(r, verbose) {
@@ -642,6 +860,9 @@ function showResult(finishers, dnfs) {
   document.getElementById('result-my-summary').innerHTML = myPos < 0
     ? `⭐ ${esc(me.name)}: <b class="pos-loss">DNF (crash)</b> · Start P${me.grid} · Klasemen P${champPos} (${myR.pts} poin)`
     : `⭐ ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
+  const used = Object.entries(me.stratLaps || {}).filter(([, d]) => d > 0.05);
+  const tot = used.reduce((t, [, d]) => t + d, 0);
+  if (tot > 0) document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">📻 Strategi: ${used.sort((a, b) => b[1] - a[1]).map(([id, d]) => `${STRATEGIES[id].icon} ${STRATEGIES[id].label} ${Math.round(d / tot * 100)}%`).join(' · ')} · 🛞 ban tersisa <b>${Math.round(me.tyre)}%</b></div>`;
   // list
   const list = document.getElementById('result-list'); list.innerHTML = '';
   const win = finishers[0];
@@ -720,6 +941,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const map = { Digit1: 1, Digit2: 2, Digit3: 4, Digit4: 8 };
     if (map[e.code]) setSpeed(map[e.code]);
     if (e.code === 'KeyF') document.getElementById('focus-btn').click();
+    const sk = STRAT_IDS.find(id => 'Key' + STRATEGIES[id].key === e.code);
+    if (sk && RS.riders.length) setStrategy(sk);
   });
 
   renderHome();
