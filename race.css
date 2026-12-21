@@ -416,3 +416,60 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   /* aturan lama menyembunyikan penghitung lap; tampilkan lagi */
   .race-header .header-meta .meta-item { display: inline; }
 }
+
+/* ═══════════ v5: strategi balapan ═══════════ */
+.track-toolbar { gap: 8px; }
+.strat-bar { display: flex; align-items: center; gap: 4px; flex: 1; justify-content: center; flex-wrap: wrap; }
+.strat-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; background: rgba(20, 28, 53, .85); border: 1px solid var(--border-bright); border-radius: 6px; color: var(--text-secondary); font-family: 'Rajdhani', sans-serif; font-size: 12px; font-weight: 700; cursor: pointer; transition: all .15s; }
+.strat-btn em { font-style: normal; }
+.strat-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--accent); }
+.strat-btn:disabled { opacity: .35; cursor: default; }
+.strat-btn.active { color: #000; }
+.strat-aman.active { background: #4cc3ff; border-color: #4cc3ff; box-shadow: 0 0 12px rgba(76, 195, 255, .5); }
+.strat-ban.active { background: #4cdf7a; border-color: #4cdf7a; box-shadow: 0 0 12px rgba(76, 223, 122, .5); }
+.strat-normal.active { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px rgba(232, 180, 0, .5); }
+.strat-agresif.active { background: #ff5a2a; border-color: #ff5a2a; box-shadow: 0 0 14px rgba(255, 90, 42, .6); }
+.tyre-gauge { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 3px 8px; background: rgba(5, 8, 16, .7); border: 1px solid var(--border); border-radius: 6px; font-family: 'Share Tech Mono', monospace; font-size: 12px; }
+.tyre-ico { font-size: 13px; }
+.tyre-track { width: 54px; height: 7px; background: #1a2238; border-radius: 4px; overflow: hidden; }
+.tyre-fill { height: 100%; width: 100%; background: #4cdf7a; transition: width .3s, background .3s; }
+.tyre-gauge b { min-width: 34px; text-align: right; font-weight: 400; }
+.tyre-gauge b.tyre-bad { color: #ff6b6b; animation: qualPulse 1s infinite; }
+
+.strat-pick { margin-bottom: 12px; text-align: left; }
+.strat-pick-title { font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--accent); margin-bottom: 8px; }
+.strat-pick-title span { font-family: 'Rajdhani', sans-serif; letter-spacing: 0; font-weight: 600; color: var(--text-secondary); }
+.strat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.strat-card { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 8px 10px; background: var(--bg-card2); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); font-family: 'Rajdhani', sans-serif; cursor: pointer; transition: all .15s; }
+.strat-card:hover { border-color: var(--border-bright); }
+.strat-card.active { border-color: var(--accent); background: rgba(232, 180, 0, .1); box-shadow: 0 0 14px rgba(232, 180, 0, .25); }
+.strat-card[data-strat="agresif"].active { border-color: #ff5a2a; background: rgba(255, 90, 42, .1); box-shadow: 0 0 14px rgba(255, 90, 42, .3); }
+.sc-head { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-bottom: 4px; }
+.sc-icon { font-size: 16px; }
+.strat-card ul { list-style: none; display: flex; flex-direction: column; gap: 1px; font-size: 11px; line-height: 1.3; }
+.sc-plus { color: #7fe3a0; } .sc-plus::before { content: '+ '; font-weight: 700; }
+.sc-minus { color: #ff9a8a; } .sc-minus::before { content: '− '; font-weight: 700; }
+.strat-recap { margin-top: 3px; font-size: 12px; color: var(--text-secondary); }
+
+@media (max-width: 1100px) { .strat-btn em { display: none; } }
+@media (max-width: 700px) { .strat-cards { grid-template-columns: 1fr 1fr; } }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .focus-label { display: none; }
+  .strat-bar { gap: 3px; }
+  .strat-btn { padding: 3px 7px; font-size: 13px; }
+  .strat-btn em { display: none; }
+  .tyre-gauge { padding: 2px 6px; font-size: 10px; margin-left: 3px; }
+  .tyre-track { width: 36px; height: 6px; }
+  .tyre-gauge b { min-width: 28px; }
+  /* popup kualifikasi: pilihan strategi tetap terlihat, daftar waktu di-scroll */
+  .strat-pick { margin-bottom: 6px; flex-shrink: 0; }
+  .strat-pick-title { font-size: 9px; margin-bottom: 4px; }
+  .strat-cards { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .strat-card { padding: 4px 7px; }
+  .sc-head { font-size: 12px; margin-bottom: 1px; }
+  .sc-icon { font-size: 13px; }
+  .strat-card ul { font-size: 9.5px; line-height: 1.2; }
+  #qual-list { min-height: 40px; }
+  .strat-recap { font-size: 11px; }
+}

@@ -20,6 +20,15 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 ## Fitur
 - **3 kelas** dengan grid 2026 asli: Moto3 (20 pembalap, termasuk Veda Pratama #9 dan Hakim Danish #13), Moto2 (28), MotoGP (22). Ketiga kelas berjalan bersamaan setiap musim.
 - **Balapan serentak**: semua motor di lintasan sekaligus. Kecepatan ditentukan rating pembalap (55%) dan rating tim (45%), ditambah form harian. Ada duel, slipstream, salip-menyalip, kesalahan, dan crash.
+- **Strategi balapan**: pilih sebelum start dan ganti kapan saja selama balapan. Setiap strategi punya keuntungan dan konsekuensi:
+  | Strategi | Keuntungan | Konsekuensi |
+  |---|---|---|
+  | 🛡️ Aman | Risiko crash sangat kecil, jarang salah | Lebih lambat, sulit menyalip, mudah disalip |
+  | 🛞 Jaga Ban | Ban hampir tidak aus, simpan untuk serangan akhir | Sedikit lebih lambat, paling mudah disalip |
+  | ⚖️ Normal | Seimbang, ban cukup sampai finis | Tidak ada keunggulan khusus |
+  | 🔥 Agresif | Jauh lebih cepat, mudah menyalip, sulit disalip | Ban habis sebelum finis jika dipakai terus, risiko crash 2× lipat |
+
+  Ban di bawah 30% kehilangan grip (makin lambat dan makin sering melebar). Kuncinya adalah **kapan** memakai tiap strategi, misalnya jaga ban dulu lalu agresif di lap-lap akhir.
 - Kualifikasi, 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
 - Live timing yang bergerak sesuai posisi, panel pembalap Anda, komentar live, dan kamera fokus.
 - **Umur & perkembangan**: skill naik di usia muda, stabil di usia puncak, dan menurun setelah 31 tahun.
@@ -38,6 +47,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | Spasi | Pause / lanjut |
 | 1 / 2 / 3 / 4 | Kecepatan 1x / 2x / 4x / 8x |
 | F | Fokus kamera ke pembalap Anda |
+| Q / W / E / R | Strategi Aman / Jaga Ban / Normal / Agresif |
 
 ## Struktur file
 | File | Isi |

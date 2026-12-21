@@ -39,6 +39,45 @@ const PERF_K    = 0.00075; // tiap 1 poin performa ≈ 0.075% waktu lap
 const SUBSTEP   = 0.05;    // detik simulasi per langkah
 
 // ─────────────────────────────────────────────────────────────
+//  STRATEGI BALAPAN (hanya pembalap Anda; AI selalu "normal")
+//  pace    : bonus/penalti performa (poin, sama skala dengan rating)
+//  wear    : pemakaian ban sepanjang 1 balapan penuh (0.7 = sisa 30%)
+//  mistake : pengali peluang melebar   · crash : pengali peluang crash
+//  attack  : pengali peluang menyalip  · defend: seberapa sulit Anda disalip
+// ─────────────────────────────────────────────────────────────
+const STRATEGIES = {
+  aman: {
+    icon: '🛡️', label: 'Aman', key: 'Q',
+    pace: -2.0, wear: 0.55, mistake: 0.5, crash: 0.3, attack: 0.7, defend: 0.85,
+    plus: ['Risiko crash sangat kecil', 'Jarang melakukan kesalahan'],
+    minus: ['Lebih lambat', 'Sulit menyalip, lebih mudah disalip'],
+  },
+  ban: {
+    icon: '🛞', label: 'Jaga Ban', key: 'W',
+    pace: -1.5, wear: 0.3, mistake: 0.9, crash: 0.8, attack: 0.8, defend: 0.75,
+    plus: ['Ban hampir tidak aus', 'Simpan ban untuk serangan akhir'],
+    minus: ['Sedikit lebih lambat', 'Paling mudah disalip'],
+  },
+  normal: {
+    icon: '⚖️', label: 'Normal', key: 'E',
+    pace: 0, wear: 0.7, mistake: 1, crash: 1, attack: 1, defend: 1,
+    plus: ['Seimbang', 'Ban cukup sampai finis'],
+    minus: ['Tidak ada keunggulan khusus'],
+  },
+  agresif: {
+    icon: '🔥', label: 'Agresif', key: 'R',
+    pace: 4.0, wear: 1.5, mistake: 1.4, crash: 2.3, attack: 1.6, defend: 1.3,
+    plus: ['Jauh lebih cepat', 'Mudah menyalip, sulit disalip'],
+    minus: ['Ban habis sebelum finis jika dipakai terus', 'Risiko crash 2× lipat'],
+  },
+};
+const STRAT_IDS = ['aman', 'ban', 'normal', 'agresif'];
+const TYRE_LOW = 30;            // di bawah ini ban mulai kehilangan grip
+const TYRE_MAX_PEN = 9;         // penalti performa maksimum saat ban 0%
+const stratOf = (r) => STRATEGIES[r.strat] || STRATEGIES.normal;
+const tyrePenalty = (r) => (r.tyre === undefined || r.tyre >= TYRE_LOW) ? 0 : (TYRE_LOW - r.tyre) / TYRE_LOW * TYRE_MAX_PEN;
+
+// ─────────────────────────────────────────────────────────────
 //  TRACK GEOMETRY  (deterministik per sirkuit)
 // ─────────────────────────────────────────────────────────────
 function buildTrackPath(idx) {
@@ -119,6 +158,7 @@ function startRound() {
       lapStart: 0, lastLap: null, bestLap: Infinity, lapsDone: 0,
       crashRate: clamp(0.03 * (1 + (85 - r.skill) / 25), 0.012, 0.07),
       mistakeRate: clamp(0.35 * (1 + (85 - r.skill) / 30), 0.1, 0.7),
+      ...(r.isPlayer ? { strat: STRATEGIES[CS.strategy] ? CS.strategy : 'normal', tyre: 100, tyreWarn: 0, stratLaps: {} } : {}),
     };
   });
   RS.order = RS.riders.map(r => r.id);
@@ -136,6 +176,7 @@ function startRound() {
   setSpeed(1);
   buildTrackSVG(round);
   buildTower();
+  buildStrategyBar();
   renderFrame(true);
   updateTower(); updateMeCard();
   document.getElementById('race-clock').textContent = '0:00.0';
@@ -163,6 +204,7 @@ function showQualifying(quali) {
   });
   const myIdx = quali.findIndex(q => riderOf(q.id).isPlayer);
   document.getElementById('qual-my-summary').innerHTML = `⭐ Anda start dari <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1}`;
+  buildStrategyPicker();
   document.getElementById('qual-overlay').classList.remove('hidden');
 }
 
@@ -354,6 +396,7 @@ function updateMeCard() {
       <div><label>Lap terakhir</label><b>${me.lastLap ? fmtTime(me.lastLap * RS.scale) : '—'}</b></div>
       <div><label>Lap terbaik</label><b>${isFinite(me.bestLap) ? fmtTime(me.bestLap * RS.scale) : '—'}</b></div>
     </div>`;
+  updateStratUI();
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -435,6 +478,8 @@ function simStep(dt, verbose) {
     // noise performa yang halus (Ornstein–Uhlenbeck)
     r.noise += (-r.noise * 0.6 * dt) + gauss() * 0.0045 * Math.sqrt(dt);
     let v = r.baseV * (1 + r.noise);
+    const S = stratOf(r);
+    if (r.strat) v *= 1 + (S.pace - tyrePenalty(r)) * PERF_K;
 
     // start: reaksi + akselerasi
     if (T < r.reaction) v = 0;
@@ -442,7 +487,7 @@ function simStep(dt, verbose) {
 
     // kesalahan kecil (melebar)
     if (r.mistakeT > 0) { r.mistakeT -= dt; v *= 0.55; }
-    else if (T > 4 && Math.random() < r.mistakeRate / raceDur * dt) {
+    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.strat && r.tyre < 15 ? 1.6 : 1) / raceDur * dt) {
       r.mistakeT = rand(0.5, 1.4);
       if (verbose && (r.isPlayer || r.rank <= 6)) addLog(`😬 ${nm(r)} melebar di tikungan, kehilangan waktu!`, 'log-warn');
     }
@@ -456,12 +501,12 @@ function simStep(dt, verbose) {
         const vAhead = ahead.baseV * (1 + ahead.noise) * (ahead.mistakeT > 0 ? 0.55 : 1);
         if (v > vAhead && r.passing <= 0) {
           // coba menyalip
-          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2);
+          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend;
           if (Math.random() < rate * dt) r.passing = 1.2;
           else v = Math.min(v, vAhead * 1.0004);          // tertahan di belakang — duel!
         }
         // risiko crash saat bertarung ketat
-        if (Math.random() < r.crashRate / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
+        if (Math.random() < r.crashRate * S.crash / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
       }
     }
     // tidak boleh "menembus" motor di depan kecuali sedang menyalip
@@ -472,7 +517,7 @@ function simStep(dt, verbose) {
     if (r.passing > 0) r.passing -= dt;
 
     // crash acak
-    if (T > 3 && Math.random() < r.crashRate / raceDur * dt) { crashRider(r, verbose); continue; }
+    if (T > 3 && Math.random() < r.crashRate * S.crash / raceDur * dt) { crashRider(r, verbose); continue; }
 
     // lane drift supaya rombongan tidak menumpuk satu titik
     if (Math.random() < dt * 0.5) r.laneT = rand(-1.2, 1.2);
@@ -480,6 +525,7 @@ function simStep(dt, verbose) {
 
     const prevLap = Math.floor(r.d);
     r.d += v * dt;
+    if (r.strat && r.d > 0) wearTyre(r, v * dt, verbose);
     const newLap = Math.floor(r.d);
     if (newLap > prevLap && newLap >= 1) {
       const lt = T - r.lapStart;
@@ -540,6 +586,71 @@ function simStep(dt, verbose) {
     RS.done = true;
     if (verbose) setTimeout(() => { if (RS.running) onRaceFinished(); }, 1500);
   }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  STRATEGI: ban, pilihan sebelum start & saat balapan
+// ─────────────────────────────────────────────────────────────
+function wearTyre(r, dist, verbose) {
+  const S = stratOf(r);
+  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear);
+  r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
+  if (!verbose) return;
+  if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); }
+  if (r.tyre < 8 && r.tyreWarn < 2) { r.tyreWarn = 2; addLog('🛞 Ban Anda <b>habis</b>! Kecepatan turun drastis.', 'log-crash'); }
+}
+
+function setStrategy(id, fromRace = true) {
+  if (!STRATEGIES[id]) return;
+  const me = RS.riders.find(r => r.isPlayer);
+  if (!me || me.strat === id) { updateStratUI(); return; }
+  me.strat = id;
+  CS.strategy = id; // jadi pilihan awal di balapan berikutnya
+  const S = STRATEGIES[id];
+  if (fromRace && RS.started && !me.finished && !me.crashed) addLog(`📻 Strategi diubah: <b>${S.icon} ${S.label}</b>`, 'log-me');
+  updateStratUI();
+}
+
+function buildStrategyPicker() {
+  const me = RS.riders.find(r => r.isPlayer);
+  const box = document.getElementById('qual-strat');
+  box.innerHTML = `<div class="strat-pick-title">📻 STRATEGI BALAPAN <span>— bisa diganti kapan saja selama balapan</span></div>
+    <div class="strat-cards">${STRAT_IDS.map(id => {
+      const S = STRATEGIES[id];
+      return `<button class="strat-card ${me.strat === id ? 'active' : ''}" data-strat="${id}">
+        <div class="sc-head"><span class="sc-icon">${S.icon}</span><b>${S.label}</b></div>
+        <ul>${S.plus.map(t => `<li class="sc-plus">${t}</li>`).join('')}${S.minus.map(t => `<li class="sc-minus">${t}</li>`).join('')}</ul>
+      </button>`;
+    }).join('')}</div>`;
+  box.querySelectorAll('.strat-card').forEach(b => b.onclick = () => {
+    setStrategy(b.dataset.strat, false);
+    box.querySelectorAll('.strat-card').forEach(x => x.classList.toggle('active', x === b));
+  });
+}
+
+function buildStrategyBar() {
+  const bar = document.getElementById('strat-bar');
+  bar.innerHTML = STRAT_IDS.map(id => {
+    const S = STRATEGIES[id];
+    return `<button class="strat-btn strat-${id}" data-strat="${id}" title="${S.label} (${S.key})"><span>${S.icon}</span><em>${S.label}</em></button>`;
+  }).join('') + `<div class="tyre-gauge" title="Kondisi ban"><span class="tyre-ico">🛞</span><div class="tyre-track"><div class="tyre-fill" id="tyre-fill"></div></div><b id="tyre-pct">100%</b></div>`;
+  bar.querySelectorAll('.strat-btn').forEach(b => b.onclick = () => setStrategy(b.dataset.strat));
+}
+
+function updateStratUI() {
+  const me = RS.riders.find(r => r.isPlayer);
+  if (!me) return;
+  document.querySelectorAll('#strat-bar .strat-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.strat === me.strat);
+    b.disabled = me.crashed || me.finished;
+  });
+  const fill = document.getElementById('tyre-fill'), pct = document.getElementById('tyre-pct');
+  if (!fill) return;
+  const t = Math.round(me.tyre);
+  fill.style.width = `${t}%`;
+  fill.style.background = t >= 50 ? '#4cdf7a' : t >= TYRE_LOW ? '#ffb703' : '#ff4d4d';
+  pct.textContent = `${t}%`;
+  pct.classList.toggle('tyre-bad', t < TYRE_LOW);
 }
 
 function crashRider(r, verbose) {
@@ -642,6 +753,9 @@ function showResult(finishers, dnfs) {
   document.getElementById('result-my-summary').innerHTML = myPos < 0
     ? `⭐ ${esc(me.name)}: <b class="pos-loss">DNF (crash)</b> · Start P${me.grid} · Klasemen P${champPos} (${myR.pts} poin)`
     : `⭐ ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
+  const used = Object.entries(me.stratLaps || {}).filter(([, d]) => d > 0.05);
+  const tot = used.reduce((t, [, d]) => t + d, 0);
+  if (tot > 0) document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">📻 Strategi: ${used.sort((a, b) => b[1] - a[1]).map(([id, d]) => `${STRATEGIES[id].icon} ${STRATEGIES[id].label} ${Math.round(d / tot * 100)}%`).join(' · ')} · 🛞 ban tersisa <b>${Math.round(me.tyre)}%</b></div>`;
   // list
   const list = document.getElementById('result-list'); list.innerHTML = '';
   const win = finishers[0];
@@ -720,6 +834,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const map = { Digit1: 1, Digit2: 2, Digit3: 4, Digit4: 8 };
     if (map[e.code]) setSpeed(map[e.code]);
     if (e.code === 'KeyF') document.getElementById('focus-btn').click();
+    const sk = STRAT_IDS.find(id => 'Key' + STRATEGIES[id].key === e.code);
+    if (sk && RS.riders.length) setStrategy(sk);
   });
 
   renderHome();
