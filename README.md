@@ -7,6 +7,16 @@ Mulai dari **Moto3**, naik ke **Moto2**, kejar **MotoGP**, lalu tentukan sendiri
 Buka `index.html` di browser, pilih **NEW GAME**, lalu isi nama, nomor motor, negara, dan usia pembalap Anda.
 Motor Anda dikendarai AI. Anda memantau balapan dan mengambil keputusan karier: menerima atau menolak tawaran, dan kapan pensiun.
 
+## Download ke HP (layar penuh)
+Game ini bisa di-install seperti aplikasi (PWA), lalu dibuka dari ikon di layar utama: **layar penuh, otomatis landscape, dan bisa dimainkan offline**.
+1. Buka game dari alamat web **https://** (misalnya GitHub Pages). File lokal (`file://`) tidak bisa di-install.
+2. Di halaman utama tekan **📲 DOWNLOAD GAME**.
+   - **Android (Chrome/Edge/Samsung Internet):** muncul dialog install, tekan **Instal**. Jika tidak muncul, buka menu ⋮ → *Instal aplikasi* / *Tambahkan ke Layar Utama*.
+   - **iPhone/iPad (Safari):** tekan **Bagikan** → *Tambahkan ke Layar Utama*.
+3. Tanpa install pun, tombol **⛶** di pojok kanan atas halaman utama membuat game tampil layar penuh (di browser yang mendukung).
+
+Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih besar, live timing lebih ramping, dan popup hasil bisa di-scroll.
+
 ## Fitur
 - **3 kelas** dengan grid 2026 asli: Moto3 (20 pembalap, termasuk Veda Pratama #9 dan Hakim Danish #13), Moto2 (28), MotoGP (22). Ketiga kelas berjalan bersamaan setiap musim.
 - **Balapan serentak**: semua motor di lintasan sekaligus. Kecepatan ditentukan rating pembalap (55%) dan rating tim (45%), ditambah form harian. Ada duel, slipstream, salip-menyalip, kesalahan, dan crash.
@@ -35,7 +45,8 @@ Motor Anda dikendarai AI. Anda memantau balapan dan mengambil keputusan karier: 
 | `data.js` | Tim, pembalap, kalender, dan bank nama rookie |
 | `script.js` | Mesin balapan: lintasan, simulasi, live timing |
 | `career.js` | Karier: kelas, klasemen, akhir musim, transfer, pensiun |
-| `style.css`, `race.css` | Tampilan |
+| `style.css`, `race.css` | Tampilan (termasuk tata letak HP landscape) |
+| `pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/` | Download/install ke layar utama, layar penuh, offline |
 
 ## Data
 Nomor dan tim pembalap berasal dari entry list 2026 (provisional). Rating dan tahun lahir adalah perkiraan, dan bisa diubah di `data.js`.
