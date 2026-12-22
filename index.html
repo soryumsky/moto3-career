@@ -82,24 +82,28 @@
         <div class="setup-header">
           <button class="btn-back" id="btn-back-home">← BACK</button>
           <div class="logo-wrap" style="margin-top:0">
-            <h1 class="logo-title" style="font-size:clamp(26px,4vw,46px)">NEW CAREER</h1>
+            <h1 class="logo-title" id="setup-title" style="font-size:clamp(26px,4vw,46px)">NEW GAME</h1>
           </div>
-          <p class="setup-desc">Grid 2026 Moto3, Moto2 &amp; MotoGP terisi otomatis. Anda tinggal isi <strong>nama, nomor &amp; usia</strong> — motor dikendarai AI.</p>
+          <div class="mode-pick" id="mode-pick">
+            <button class="mode-btn active" data-mode="career"><span>🏍️ KARIER</span><small>Jadi pembalap: mulai dari Moto3, kejar MotoGP</small></button>
+            <button class="mode-btn" data-mode="watch"><span>📺 MENONTON</span><small>Tonton MotoGP, Moto2 atau Moto3 di tiap sirkuit</small></button>
+          </div>
+          <p class="setup-desc" id="setup-desc">Grid 2026 Moto3, Moto2 &amp; MotoGP terisi otomatis. Anda tinggal isi <strong>nama, nomor &amp; usia</strong> — motor dikendarai AI.</p>
         </div>
 
         <div class="my-rider-card">
-          <div class="my-rider-title">⭐ PEMBALAP ANDA</div>
+          <div class="my-rider-title" id="my-rider-title">⭐ PEMBALAP ANDA</div>
           <div class="my-rider-form">
-            <label>Nama
+            <label data-career-only>Nama
               <input class="input-field" id="my-name" maxlength="22" placeholder="Nama pembalap" />
             </label>
-            <label class="sm">Nomor
+            <label class="sm" data-career-only>Nomor
               <input class="input-field num-input" id="my-number" type="number" min="1" max="99" placeholder="#" />
             </label>
-            <label class="sm">Negara
+            <label class="sm" data-career-only>Negara
               <input class="input-field num-input" id="my-nat" maxlength="3" value="INA" />
             </label>
-            <label class="sm">Usia
+            <label class="sm" data-career-only>Usia
               <input class="input-field num-input" id="my-age" type="number" min="15" max="22" value="17" />
             </label>
             <label>Panjang balapan
@@ -113,7 +117,7 @@
           <div class="my-rider-note" id="my-rider-note"></div>
         </div>
 
-        <div class="grid-preview-title">GRID MOTO3 (KELAS AWAL ANDA) · TIM DIURUTKAN DARI YANG TERKUAT · RATING &amp; USIA</div>
+        <div class="grid-preview-title" id="grid-preview-title">GRID MOTO3 (KELAS AWAL ANDA) · TIM DIURUTKAN DARI YANG TERKUAT · RATING &amp; USIA</div>
         <div class="grid-preview" id="grid-preview"></div>
 
         <div class="setup-footer">
@@ -155,7 +159,7 @@
     <div class="race-layout">
       <main class="track-area">
         <div class="track-toolbar">
-          <button class="tool-btn" id="focus-btn">🎯 <span class="focus-label">Fokus ke pembalap saya</span></button>
+          <label class="follow-wrap" title="Pilih pembalap yang diikuti kamera (F)">🎯<select class="follow-select" id="follow-select"></select></label>
           <div class="strat-bar" id="strat-bar"></div>
           <div class="race-clock" id="race-clock">0:00.0</div>
         </div>
@@ -241,7 +245,7 @@
         <div id="team-standings"></div>
         <div class="champ-section-title" style="margin-top:28px">📅 KALENDER &amp; PEMENANG</div>
         <div id="circuit-results-list"></div>
-        <div class="champ-section-title" style="margin-top:28px">📜 RIWAYAT KARIER</div>
+        <div class="champ-section-title" style="margin-top:28px" id="history-title">📜 RIWAYAT KARIER</div>
         <div id="career-history"></div>
       </div>
     </div>
@@ -260,9 +264,9 @@
     </header>
     <div class="transfer-layout">
       <div class="transfer-col">
-        <div class="champ-section-title">📨 TAWARAN UNTUK ANDA</div>
+        <div class="champ-section-title" id="offers-title">📨 TAWARAN UNTUK ANDA</div>
         <div id="offers-list"></div>
-        <div class="champ-section-title" style="margin-top:24px">📈 PERKEMBANGAN ANDA</div>
+        <div class="champ-section-title" style="margin-top:24px" id="progress-title">📈 PERKEMBANGAN ANDA</div>
         <div id="my-progress"></div>
       </div>
       <div class="transfer-col">

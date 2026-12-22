@@ -480,3 +480,36 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .circuit-traits b { color: var(--accent); }
 .circuit-traits span { display: inline-block; margin-left: 10px; color: var(--text-primary); }
 @media (orientation: landscape) and (max-height: 500px) { .circuit-traits { font-size: 11px; margin-top: 0; } .finish-header .circuit-traits { flex-basis: 100%; } }
+
+/* ═══════════ v7: mode menonton & ikuti pembalap ═══════════ */
+.mode-pick { display: flex; gap: 10px; justify-content: center; margin: 12px auto 4px; max-width: 640px; }
+.mode-btn { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; background: var(--bg-card2); border: 1px solid var(--border-bright); border-radius: 10px; color: var(--text-secondary); cursor: pointer; text-align: left; transition: all .15s; }
+.mode-btn span { font-family: 'Orbitron', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+.mode-btn small { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.mode-btn.active { border-color: var(--accent); background: rgba(232, 180, 0, .1); color: var(--accent); box-shadow: 0 0 16px rgba(232, 180, 0, .2); }
+.mode-btn.active small { color: var(--text-secondary); }
+
+.follow-wrap { display: inline-flex; align-items: center; gap: 4px; background: rgba(20, 28, 53, .85); border: 1px solid var(--border-bright); border-radius: 6px; padding: 2px 4px 2px 8px; font-size: 13px; }
+.follow-select { background: transparent; border: none; color: var(--text-primary); font-family: 'Rajdhani', sans-serif; font-size: 13px; font-weight: 700; max-width: 190px; padding: 3px 2px; cursor: pointer; outline: none; }
+.follow-select option { background: #0f1628; color: var(--text-primary); }
+.follow-ring { fill: none; stroke: #4cc3ff; stroke-width: 2.5; stroke-dasharray: 5 4; animation: meSpin 2.4s linear infinite; transform-origin: center; transform-box: fill-box; }
+.tw-row { cursor: pointer; }
+.tw-row.tw-follow { border-color: #4cc3ff; box-shadow: 0 0 12px rgba(76, 195, 255, .4); z-index: 3; }
+.tw-row.tw-follow .tw-name { color: #8fd8ff; }
+.me-status { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.me-strat { font-size: 11px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+
+.watch-label { color: var(--text-secondary); font-weight: 700; font-size: 14px; }
+.watch-label b { color: var(--text-primary); }
+.btn-watch { background: color-mix(in srgb, var(--cc) 22%, var(--bg-card2)) !important; border: 1px solid var(--cc) !important; color: #fff !important; box-shadow: 0 0 14px color-mix(in srgb, var(--cc) 35%, transparent) !important; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .mode-pick { margin: 6px auto 2px; gap: 6px; }
+  .mode-btn { padding: 6px 10px; }
+  .mode-btn span { font-size: 11px; }
+  .mode-btn small { font-size: 10px; }
+  .follow-wrap { font-size: 11px; padding: 1px 2px 1px 5px; }
+  .follow-select { font-size: 11px; max-width: 110px; }
+  .me-strat { font-size: 10px; }
+  .watch-label { font-size: 11px; }
+}
