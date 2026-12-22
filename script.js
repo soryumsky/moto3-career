@@ -184,7 +184,7 @@ function startRound(cls) {
   const circuit = CIRCUITS[round];
   RS.cls = cls || (isWatch() ? 'motogp' : playerCls());
   const lapReal = circuit.realLap * CLASSES[RS.cls].lapFactor;
-  RS.round = round; RS.circuit = circuit; RS.laps = CS.laps;
+  RS.round = round; RS.circuit = circuit; RS.laps = lapsFor(RS.cls, round);
   RS.scale = lapReal / SIM_LAP;
   RS.t = 0; RS.finishedCount = 0; RS.winnerTime = null; RS.done = false; RS.started = false;
   RS.fastest = { time: Infinity, id: null }; RS.leaderId = null; RS.lastLapAnnounced = 0;

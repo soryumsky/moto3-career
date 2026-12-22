@@ -68,6 +68,26 @@ function makeRookie(cls, teamId, ageMin, ageMax, skMin, skMax) {
   return r;
 }
 
+// Jumlah lap: angka tetap (6/10/15) atau 'full' = jumlah lap asli sirkuit & kelas itu.
+function lapsFor(cls, round) {
+  return CS.laps === 'full' ? CIRCUITS[round].laps[cls] : CS.laps;
+}
+function lapsLabel() { return CS.laps === 'full' ? 'lap asli' : `${CS.laps} lap/balapan`; }
+
+// Save lama: tambahkan tim baru dari data grid (mis. 3 tim Moto3 tambahan) beserta pembalapnya.
+function ensureGrid() {
+  CLASS_IDS.forEach(c => BASE_TEAMS[c].forEach(bt => {
+    if (C(c).teams.some(t => t.id === bt.id)) return;
+    C(c).teams.push({ ...bt, cls: c, pts: 0 });
+    BASE_RIDERS[c].filter(b => b[4] === bt.id).forEach(([name, number, nat, skill, teamId, birth, prot]) => {
+      if (allRiders().some(r => r.name === name)) return;
+      const r = newRider({ name, number: freeNumber(c, number), nat, skill, teamId, birth, protected: prot });
+      C(c).riders.push(r);
+    });
+  }));
+  fillEmptySeats();
+}
+
 // Pastikan tiap tim punya 2 pembalap (mis. kursi pemain yang kosong di mode menonton diisi rookie AI).
 function fillEmptySeats() {
   const range = { moto3: [16, 18, 70, 78], moto2: [19, 21, 74, 80], motogp: [21, 23, 79, 84] };
@@ -75,6 +95,19 @@ function fillEmptySeats() {
     let n = C(c).riders.filter(r => r.teamId === t.id).length;
     while (n++ < 2) makeRookie(c, t.id, ...range[c]);
   }));
+}
+
+// Save dengan kalender lama (15 sirkuit): pindahkan nomor ronde hasil ke urutan kalender 2026.
+const OLD_CALENDAR = ['Buriram', 'Goiânia', 'COTA', 'Losail', 'Jerez', 'Le Mans', 'Mugello', 'Assen', 'Sachsenring',
+  'Silverstone', 'Misano', 'Motegi', 'Mandalika', 'Phillip Island', 'Valencia'];
+function migrateCalendar() {
+  if (CS.calendar === 2026) return;
+  CS.calendar = 2026;
+  const map = OLD_CALENDAR.map(n => CIRCUITS.findIndex(c => c.name === n));
+  const fix = (x) => { if (x && typeof x.round === 'number' && map[x.round] >= 0) x.round = map[x.round]; };
+  CLASS_IDS.forEach(c => { C(c).results.forEach(fix); C(c).riders.forEach(r => r.results.forEach(fix)); });
+  if (CS.currentRound >= OLD_CALENDAR.length) CS.currentRound = TOTAL_ROUNDS;
+  else if (CS.currentRound > 0) CS.currentRound = map[CS.currentRound - 1] + 1;  // lanjut setelah ronde terakhir yang selesai
 }
 
 function removeRider(r) { const arr = C(classOf(r)).riders; arr.splice(arr.indexOf(r), 1); }
@@ -111,10 +144,11 @@ function initNewCareer() {
   const num  = parseInt(document.getElementById('my-number').value, 10);
   const nat  = (document.getElementById('my-nat').value.trim() || 'INA').toUpperCase().slice(0, 3);
   const age  = clamp(parseInt(document.getElementById('my-age').value, 10) || 17, 15, 22);
-  const laps = parseInt(document.getElementById('race-laps').value, 10);
+  const lv = document.getElementById('race-laps').value;
+  const laps = lv === 'full' ? 'full' : parseInt(lv, 10);
   const watch = SETUP_MODE === 'watch';
   CS = {
-    id: `career_${Date.now()}`, version: 3, mode: watch ? 'watch' : 'career',
+    id: `career_${Date.now()}`, version: 3, calendar: 2026, mode: watch ? 'watch' : 'career',
     season: 1, year: START_YEAR, currentRound: 0, laps,
     nextRiderId: 0, usedNames: [], classes: null,
     history: [], phase: 'season', news: null, offers: null, myProgress: null,
@@ -190,7 +224,7 @@ function renderSavedGamesList() {
         <button class="btn-sg-load">${slot.phase === 'retired' ? '📜 LIHAT' : '▶ LANJUT'}</button>
         <button class="btn-sg-del">✕</button>
       </div>`;
-    row.querySelector('.btn-sg-load').onclick = () => { CS = migrateSave(slot); if (isWatch()) { fillEmptySeats(); saveGame(); } VIEW_CLS = isWatch() ? 'motogp' : playerCls(); continueCareer(); };
+    row.querySelector('.btn-sg-load').onclick = () => { CS = migrateSave(slot); migrateCalendar(); ensureGrid(); saveGame(); VIEW_CLS = isWatch() ? 'motogp' : playerCls(); continueCareer(); };
     row.querySelector('.btn-sg-del').onclick = () => { if (confirm('Hapus save ini?')) { deleteSave(slot.id); renderSavedGamesList(); } };
     panel.appendChild(row);
   });
@@ -296,7 +330,7 @@ function quickRace(cls, round) {
   const gridOf = {}; quali.forEach((q, i) => { gridOf[q.id] = i + 1; });
   const res = riders.map(r => {
     const perf = perfOf(r), form = gauss() * 2.0;
-    let t = CS.laps * (1 + (95 - perf - form) * PERF_K) + gauss() * 0.002 + gridOf[r.id] * 0.0006;
+    let t = lapsFor(cls, round) * (1 + (95 - perf - form) * PERF_K) + gauss() * 0.002 + gridOf[r.id] * 0.0006;
     if (Math.random() < clamp(0.35 * (1 + (85 - r.skill) / 30), 0.1, 0.7)) t += rand(0.015, 0.04);
     const crash = Math.random() < clamp(0.04 * (1 + (85 - r.skill) / 25), 0.015, 0.09);
     return { id: r.id, t, crash };
@@ -319,8 +353,8 @@ function renderChampionshipScreen() {
   const me = playerRider();
   document.getElementById('champ-title').textContent = final ? `🏆 AKHIR MUSIM ${CS.year}` : `MUSIM ${CS.year}`;
   document.getElementById('champ-progress-label').textContent = watch
-    ? `Ronde ${CS.currentRound}/${TOTAL_ROUNDS} · 📺 Mode menonton · ${CS.laps} lap/balapan`
-    : `Ronde ${CS.currentRound}/${TOTAL_ROUNDS} · Anda: ${CLASSES[myCls].label}, ${teamOf(me.teamId).name}, usia ${ageOf(me)} · ${CS.laps} lap/balapan`;
+    ? `Ronde ${CS.currentRound}/${TOTAL_ROUNDS} · 📺 Mode menonton · ${lapsLabel()}`
+    : `Ronde ${CS.currentRound}/${TOTAL_ROUNDS} · Anda: ${CLASSES[myCls].label}, ${teamOf(me.teamId).name}, usia ${ageOf(me)} · ${lapsLabel()}`;
 
   // tabs
   const tabs = document.getElementById('class-tabs');
