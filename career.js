@@ -374,6 +374,7 @@ function renderChampionshipScreen() {
     const row = document.createElement('div');
     row.className = 'drv-row' + (r.isPlayer ? ' drv-me' : '') + (i === 0 ? ' drv-leader' : '');
     row.dataset.teamId = r.teamId;
+    row.dataset.rider = r.id; row.classList.add('rider-link');
     row.innerHTML = `
       <div class="driver-row-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
       <div class="res-num sm" style="background:${team.color};color:${textOn(team.color)}">${r.number}</div>
@@ -454,8 +455,11 @@ function renderHistoryList(el) {
   document.getElementById('history-title').textContent = isWatch() ? '🏆 RIWAYAT JUARA DUNIA' : '📜 RIWAYAT KARIER';
   if (isWatch()) {
     el.innerHTML = CS.history.length ? CS.history.map(h => `
-      <div class="circuit-result-row"><div class="circuit-result-round">${h.year}</div>
-        <div class="circuit-result-name">${CLASS_IDS.slice().reverse().map(c => `<span class="cls-pill" style="--cc:${CLASSES[c].color}">${CLASSES[c].label}</span> ${esc(h.champs[c] || '—')}`).join(' &nbsp; ')}</div></div>`).join('')
+      <div class="circuit-result-row hist-row"><div class="circuit-result-round">${h.year}</div>
+        <div class="hist-champs">${CLASS_IDS.slice().reverse().map(c => {
+          const r = allRiders().find(x => x.name === h.champs[c]);
+          return `<div><span class="cls-pill" style="--cc:${CLASSES[c].color}">${CLASSES[c].label}</span> <span class="${r ? 'rider-link' : ''}" ${r ? `data-rider="${r.id}"` : ''}>${esc(h.champs[c] || '—')}</span></div>`;
+        }).join('')}</div></div>`).join('')
       : '<div class="circuit-result-pending" style="padding:6px 2px">Musim pertama — juara dunia tiap musim akan tercatat di sini.</div>';
     return;
   }
@@ -484,6 +488,12 @@ function prepareSeasonEnd() {
   const N = (cls, icon, text) => news.push({ cls, icon, text });
   const stand = {};
   CLASS_IDS.forEach(c => { stand[c] = standings(c); stand[c].forEach((r, i) => { r._pos = i + 1; r._cls = c; }); });
+  // riwayat per musim untuk setiap pembalap (ditampilkan di popup profil)
+  CLASS_IDS.forEach(c => stand[c].forEach(r => {
+    const t = teamOf(r.teamId);
+    (r.seasons = r.seasons || []).push({ year: CS.year, cls: c, team: t.name, color: t.color, pos: r._pos, pts: r.pts,
+      wins: r.wins, podiums: r.podiums, poles: r.poles, dnf: r.dnf, skill: r.skill, champ: r._pos === 1 });
+  }));
   const me = playerRider(), myCls = me ? playerCls() : null;
   const nextYear = CS.year + 1;
   const nextAge = (r) => nextYear - r.birth;
@@ -725,7 +735,7 @@ function renderWatchTransfer() {
   const risers = (CS.risers || []).map(x => ({ r: riderOf(x.id), d: x.d })).filter(x => x.r);
   document.getElementById('offers-list').innerHTML = risers.length ? risers.map(({ r, d }) => {
     const t = teamOf(r.teamId);
-    return `<div class="offer-card" style="--tc:${t.color}"><div class="offer-head"><span class="offer-dot" style="background:${t.color}"></span>
+    return `<div class="offer-card rider-link" data-rider="${r.id}" style="--tc:${t.color}"><div class="offer-head"><span class="offer-dot" style="background:${t.color}"></span>
       <b>${esc(r.name)}</b><span class="cls-pill" style="--cc:${CLASSES[t.cls].color}">${CLASSES[t.cls].label}</span></div>
       <div class="offer-body">Rating <b>${r.skill}</b> ${deltaHtml(d)} · usia ${CS.year + 1 - r.birth} · ${t.name}</div></div>`;
   }).join('') : '<div class="offer-card empty">Tidak ada data perkembangan.</div>';
@@ -823,3 +833,42 @@ function renderCareerSummary() {
         <div>${esc(h.team)}</div><div>${h.pos === 1 ? '🏆' : 'P' + h.pos}</div><div>${h.wins}</div><div>${h.podiums}</div><div>${h.pts}</div></div>`).join('')}
     </div>`;
 }
+
+
+// ─────────────────────────────────────────────────────────────
+//  PROFIL PEMBALAP (popup riwayat karier) — klik nama pembalap di mana saja
+// ─────────────────────────────────────────────────────────────
+function showRiderCard(id) {
+  const r = riderOf(Number(id)); if (!r) return;
+  const t = teamOf(r.teamId), cls = classOf(r), cr = r.career;
+  const pos = standings(cls).indexOf(r) + 1;
+  const titles = cr.titles.map(x => `${CLASSES[x.cls].label} ${x.year}`);
+  const stat = (v, l) => `<div class="rc-stat"><b>${v}</b><span>${l}</span></div>`;
+  const rows = [...(r.seasons || [])].reverse().map(x => `
+    <tr class="${x.champ ? 'rc-champ' : ''}"><td>${x.year}</td><td><span class="cls-pill" style="--cc:${CLASSES[x.cls].color}">${CLASSES[x.cls].label}</span></td>
+      <td><i class="rc-dot" style="background:${x.color}"></i>${esc(x.team)}</td><td>${x.champ ? '🏆 ' : ''}P${x.pos}</td><td>${x.pts}</td><td>${x.wins}</td><td>${x.podiums}</td><td>${x.skill}</td></tr>`).join('');
+  const done = C(cls).results.length;
+  const now = `<tr class="rc-now"><td>${CS.year}</td><td><span class="cls-pill" style="--cc:${CLASSES[cls].color}">${CLASSES[cls].label}</span></td>
+    <td><i class="rc-dot" style="background:${t.color}"></i>${esc(t.name)}</td><td>${done ? 'P' + pos : '—'}</td><td>${r.pts}</td><td>${r.wins}</td><td>${r.podiums}</td><td>${r.skill}</td></tr>`;
+  const box = document.getElementById('rider-card');
+  box.querySelector('.rc-body').innerHTML = `
+    <div class="rc-head" style="--tc:${t.color}">
+      <div class="podium-token rc-num" style="background:${t.color};color:${textOn(t.color)}">${r.number}</div>
+      <div><div class="rc-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small>${esc(r.nat)}</small></div>
+        <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill}</div></div>
+    </div>
+    ${titles.length ? `<div class="rc-titles">🏆 Juara Dunia: ${titles.join(' · ')}</div>` : ''}
+    <div class="rc-stats">${stat(cr.starts, 'Start')}${stat(cr.wins, 'Menang')}${stat(cr.podiums, 'Podium')}${stat(cr.poles, 'Pole')}${stat(cr.pts, 'Poin')}${stat(titles.length, 'Gelar')}</div>
+    <div class="rc-table-wrap"><table class="rc-table"><thead><tr><th>Tahun</th><th>Kelas</th><th>Tim</th><th>Pos</th><th>Poin</th><th>Win</th><th>Pod</th><th>RTG</th></tr></thead>
+      <tbody>${now}${rows}</tbody></table></div>
+    <div class="rc-note">Riwayat tercatat sejak musim ${START_YEAR}. Baris pertama = musim berjalan${done ? ` (${done}/${TOTAL_ROUNDS} ronde)` : ''}.</div>`;
+  box.classList.remove('hidden');
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-rider]');
+  if (el && !el.closest('.tower')) { showRiderCard(el.dataset.rider); return; }
+  const box = document.getElementById('rider-card');
+  if (box && !box.classList.contains('hidden') && (e.target === box || e.target.closest('.rc-close'))) box.classList.add('hidden');
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('rider-card')?.classList.add('hidden'); });
