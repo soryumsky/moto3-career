@@ -19,7 +19,7 @@ Game ini bisa di-install seperti aplikasi (PWA), lalu dibuka dari ikon di layar 
 Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih besar, live timing lebih ramping, dan popup hasil bisa di-scroll.
 
 ## Fitur
-- **3 kelas** dengan grid 2026 asli: Moto3 (20 pembalap, termasuk Veda Pratama #9 dan Hakim Danish #13), Moto2 (28), MotoGP (22). Ketiga kelas berjalan bersamaan setiap musim.
+- **3 kelas** dengan grid 2026 asli: Moto3 (13 tim, 26 pembalap, termasuk Veda Pratama #9, Hakim Danish #13 dan Arbi Aditama #93), Moto2 (14 tim, 28 pembalap), MotoGP (11 tim, 22 pembalap). Ketiga kelas berjalan bersamaan setiap musim.
 - **Balapan serentak**: semua motor di lintasan sekaligus. Kecepatan ditentukan skill pembalap dan rating motor, dengan bobot berbeda tiap kelas, ditambah form harian:
   | Kelas | Skill pembalap | Motor/tim |
   |---|---|---|
@@ -38,7 +38,8 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 
   Pembalap AI juga memakai ban dan strategi. Tiap pembalap punya karakter (sabar sampai agresif) dan bereaksi pada situasi: menyerang di lap akhir, mengamankan keunggulan, atau menjaga ban yang mulai habis. Strategi mereka terlihat sebagai ikon di live timing (⚠️ = ban di bawah 30%).
   Ban di bawah 30% kehilangan grip (makin lambat dan makin sering melebar). Kuncinya adalah **kapan** memakai tiap strategi, misalnya jaga ban dulu lalu agresif di lap-lap akhir.
-- **15 sirkuit dengan ciri khas masing-masing**: bentuk lintasan berbeda (termasuk Motegi berbentuk angka 8 dengan jembatan), suasana berbeda (gurun malam Losail, laut di Mandalika, Misano & Phillip Island, hutan Sachsenring, landasan pesawat Silverstone), serta karakter balap sendiri: **keausan ban** dan **kemudahan menyalip**. Karakter sirkuit tampil di popup kualifikasi. Bentuk lintasan adalah desain fiktif, bukan peta asli.
+- **Kalender 2026: 22 seri** dengan urutan asli, dari Buriram sampai Valencia (termasuk Goiânia, Balaton Park, Brno, Red Bull Ring, Sepang dan Portimão). Tiap sirkuit punya ciri khas: bentuk lintasan berbeda (misalnya Motegi berbentuk angka 8 dengan jembatan, Red Bull Ring berbentuk segitiga, Balaton Park berbentuk lolipop, Portimão berbentuk petir), suasana berbeda (gurun malam Losail, laut di Mandalika, Misano & Phillip Island, hutan Sachsenring, landasan pesawat Silverstone), serta karakter balap sendiri: **keausan ban** dan **kemudahan menyalip**. Karakter sirkuit tampil di popup kualifikasi. Bentuk lintasan adalah desain fiktif, bukan peta asli.
+- **Panjang balapan**: Pendek (6 lap), Normal (10), Panjang (15), atau **Penuh**: jumlah lap asli per sirkuit dan per kelas (perkiraan, sekitar 14–30 lap; MotoGP paling panjang). Mode Penuh bisa memakan waktu 30–40 menit per balapan di kecepatan 1x.
 - Kualifikasi, 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
 - Live timing yang bergerak sesuai posisi, komentar live, dan **ikuti pembalap**: pilih pembalap mana pun di menu 🎯 atau ketuk namanya di live timing. Kamera mengikuti pembalap itu, dan panel bawah menampilkan posisi, lawan di depan/belakang, strategi, dan kondisi bannya.
 - **Umur & perkembangan**: skill naik di usia muda, stabil di usia puncak, dan menurun setelah 31 tahun.
