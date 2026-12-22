@@ -1,13 +1,15 @@
 // Service worker: simpan file game agar bisa dimainkan offline setelah di-install.
-// Naikkan VERSION setiap kali file game diubah supaya pemain mendapat versi terbaru.
-const VERSION = 'rtm-v7';
+// Naikkan VERSION setiap kali file game diubah supaya pemain mendapat versi terbaru,
+// dan samakan dengan angka ?v= pada file CSS/JS di index.html.
+const VERSION = 'rtm-v8';
 const APP_SHELL = [
   './', './index.html', './style.css', './race.css', './data.js', './script.js', './career.js', './pwa.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' → ambil langsung dari server, bukan dari cache HTTP browser yang mungkin basi
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP_SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -27,7 +29,8 @@ self.addEventListener('fetch', (e) => {
 
   // Network dulu (agar update cepat terlihat), fallback ke cache saat offline.
   e.respondWith(
-    fetch(req).then(res => {
+    // file game: selalu cek ke server (no-cache) agar HTML, CSS dan JS tidak tercampur versi lama/baru
+    fetch(sameOrigin ? req.url : req, sameOrigin ? { cache: 'no-cache', credentials: 'same-origin' } : undefined).then(res => {
       if (res && (res.ok || res.type === 'opaque')) {
         const copy = res.clone();
         caches.open(VERSION).then(c => c.put(req, copy));
