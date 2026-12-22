@@ -260,7 +260,7 @@ function showQualifying(quali) {
   quali.forEach((q, i) => {
     const r = riderOf(q.id), team = teamOf(r.teamId);
     const row = document.createElement('div');
-    row.className = 'res-row' + (r.isPlayer ? ' res-me' : '');
+    row.className = 'res-row rider-link' + (r.isPlayer ? ' res-me' : ''); row.dataset.rider = r.id;
     row.style.animationDelay = `${(quali.length - i) * 0.04}s`;
     row.innerHTML = `
       <div class="res-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
@@ -915,7 +915,7 @@ function showResult(finishers, dnfs) {
   finishers.forEach((rr, i) => {
     const team = teamOf(rr.teamId);
     const row = document.createElement('div');
-    row.className = 'res-row' + (rr.isPlayer ? ' res-me' : '');
+    row.className = 'res-row rider-link' + (rr.isPlayer ? ' res-me' : ''); row.dataset.rider = rr.id;
     const gap = i === 0 ? fmtClock(rr.finishT * RS.scale) : '+' + ((rr.finishT - win.finishT) * RS.scale).toFixed(3);
     row.innerHTML = `
       <div class="res-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
@@ -929,7 +929,7 @@ function showResult(finishers, dnfs) {
   dnfs.forEach(rr => {
     const team = teamOf(rr.teamId);
     const row = document.createElement('div');
-    row.className = 'res-row res-dnf' + (rr.isPlayer ? ' res-me' : '');
+    row.className = 'res-row res-dnf rider-link' + (rr.isPlayer ? ' res-me' : ''); row.dataset.rider = rr.id;
     row.innerHTML = `<div class="res-pos">DNF</div>
       <div class="res-num" style="background:${team.color};color:${textOn(team.color)}">${rr.number}</div>
       <div class="res-name">${esc(rr.name)}<small>${team.name}</small></div>

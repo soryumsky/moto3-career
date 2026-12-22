@@ -54,6 +54,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 - **Tawaran untuk Anda**: tim lebih kuat di kelas yang sama, atau tawaran **naik kelas**. Tawaran juga datang bila skill Anda tinggi meski hasil Anda kurang karena motor lemah. Anda bisa menerima atau menolak.
 - **Pensiun**: kapan saja di akhir musim (wajib di usia 40), lalu tampil ringkasan karier berisi gelar, kemenangan, podium, pole, dan rekap tiap musim.
 - Klasemen pembalap dan tim untuk ketiga kelas, riwayat karier, dan auto-save di browser.
+- **Profil pembalap**: klik nama pembalap mana pun (klasemen, hasil balapan, kualifikasi, riwayat juara) untuk melihat riwayat kariernya: total start, kemenangan, podium, pole, poin, gelar, dan rekap per musim (kelas, tim, posisi akhir, rating).
 
 ## Shortcut saat balapan
 | Tombol | Fungsi |
