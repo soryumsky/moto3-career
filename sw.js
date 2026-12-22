@@ -1,6 +1,6 @@
 // Service worker: simpan file game agar bisa dimainkan offline setelah di-install.
 // Naikkan VERSION setiap kali file game diubah supaya pemain mendapat versi terbaru.
-const VERSION = 'rtm-v6-1';
+const VERSION = 'rtm-v7';
 const APP_SHELL = [
   './', './index.html', './style.css', './race.css', './data.js', './script.js', './career.js', './pwa.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',

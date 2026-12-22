@@ -9,10 +9,12 @@
 
 const START_YEAR = 2027;
 const CLASS_IDS = ['moto3', 'moto2', 'motogp'];
+// skillW = bobot kemampuan pembalap dalam performa (sisanya = bobot motor/tim).
+// Moto3: motor hampir setara, skill paling menentukan. MotoGP: motor dan skill sama-sama penting.
 const CLASSES = {
-  moto3:  { id: 'moto3',  label: 'Moto3',  lapFactor: 1.000, color: '#2ec4b6', next: 'moto2' },
-  moto2:  { id: 'moto2',  label: 'Moto2',  lapFactor: 0.945, color: '#3a86ff', next: 'motogp' },
-  motogp: { id: 'motogp', label: 'MotoGP', lapFactor: 0.885, color: '#e8b400', next: null },
+  moto3:  { id: 'moto3',  label: 'Moto3',  lapFactor: 1.000, color: '#2ec4b6', next: 'moto2',  skillW: 0.75 },
+  moto2:  { id: 'moto2',  label: 'Moto2',  lapFactor: 0.945, color: '#3a86ff', next: 'motogp', skillW: 0.68 },
+  motogp: { id: 'motogp', label: 'MotoGP', lapFactor: 0.885, color: '#e8b400', next: null,     skillW: 0.60 },
 };
 
 // ── TEAMS ── (id unik lintas kelas)

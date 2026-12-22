@@ -179,17 +179,16 @@ const RS = {
 
 function stopRaceLoop() { RS.running = false; cancelAnimationFrame(RS.raf); }
 
-function startRound() {
+function startRound(cls) {
   const round = CS.currentRound;
   const circuit = CIRCUITS[round];
-  RS.cls = playerCls();
+  RS.cls = cls || (isWatch() ? 'motogp' : playerCls());
   const lapReal = circuit.realLap * CLASSES[RS.cls].lapFactor;
   RS.round = round; RS.circuit = circuit; RS.laps = CS.laps;
   RS.scale = lapReal / SIM_LAP;
   RS.t = 0; RS.finishedCount = 0; RS.winnerTime = null; RS.done = false; RS.started = false;
   RS.fastest = { time: Infinity, id: null }; RS.leaderId = null; RS.lastLapAnnounced = 0;
-  RS.passCooldown = {}; RS.focus = false; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
-  document.getElementById('focus-btn').classList.remove('active');
+  RS.passCooldown = {}; RS.focus = false; RS.followId = null; RS.lastFollowId = null; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
 
   // ── Qualifying ──
   const quali = C(RS.cls).riders.map(r => {
@@ -232,6 +231,10 @@ function startRound() {
   document.getElementById('race-laps-total').textContent = RS.laps;
   document.getElementById('race-lap').textContent = 0;
   document.getElementById('race-log').innerHTML = '';
+  const hasPlayer = RS.riders.some(r => r.isPlayer);
+  document.getElementById('strat-bar').classList.toggle('hidden', !hasPlayer);
+  document.getElementById('next-circuit-btn').innerHTML = isWatch() ? '📺 PILIH BALAPAN BERIKUTNYA' : '🏁 SIRKUIT BERIKUTNYA';
+  buildFollowSelect();
   document.getElementById('result-overlay').classList.add('hidden');
   setSpeed(1);
   buildTrackSVG(round);
@@ -268,8 +271,13 @@ function showQualifying(quali) {
     list.appendChild(row);
   });
   const myIdx = quali.findIndex(q => riderOf(q.id).isPlayer);
-  document.getElementById('qual-my-summary').innerHTML = `⭐ Anda start dari <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1}`;
-  buildStrategyPicker();
+  const pole = riderOf(quali[0].id);
+  document.getElementById('qual-my-summary').innerHTML = myIdx >= 0
+    ? `⭐ Anda start dari <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1}`
+    : `📺 ${CLASSES[RS.cls].label} · Pole position: <b>${esc(pole.name)}</b> (${teamOf(pole.teamId).name}) · Pilih pembalap yang ingin diikuti lewat menu 🎯 atau ketuk namanya di live timing.`;
+  const qs = document.getElementById('qual-strat');
+  qs.classList.toggle('hidden', myIdx < 0);
+  if (myIdx >= 0) buildStrategyPicker();
   document.getElementById('qual-overlay').classList.remove('hidden');
 }
 
@@ -325,6 +333,8 @@ function buildTrackSVG(idx) {
 
   // rider layer
   const layer = svgEl('g', { id: 'rider-layer' }, svg);
+  const fm = svgEl('g', { id: 'follow-mark', style: 'display:none' }, svg);
+  svgEl('circle', { r: 15, class: 'follow-ring' }, fm);
   const ordered = [...RS.riders].sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)); // pemain digambar paling atas
   ordered.forEach(rr => {
     const team = teamOf(rr.teamId);
@@ -380,6 +390,7 @@ function buildTower() {
     const team = teamOf(rr.teamId);
     const row = document.createElement('div');
     row.className = 'tw-row' + (rr.isPlayer ? ' tw-me' : '');
+    row.onclick = () => setFollow(RS.followId === rr.id ? null : rr.id);
     row.id = `tw-${rr.id}`;
     row.innerHTML = `
       <span class="tw-pos"></span>
@@ -436,8 +447,32 @@ function riderRS(id) { return RS.riders.find(r => r.id === id); }
 // ─────────────────────────────────────────────────────────────
 //  "ME" CARD
 // ─────────────────────────────────────────────────────────────
+// Pembalap yang ditampilkan di kartu: yang diikuti, lalu pemain, lalu pemimpin balapan.
+function cardRider() {
+  return riderRS(RS.followId) || RS.riders.find(r => r.isPlayer) || riderRS(RS.order[0]);
+}
+
+function buildFollowSelect() {
+  const sel = document.getElementById('follow-select');
+  const list = [...RS.riders].sort((a, b) => (b.isPlayer - a.isPlayer) || a.number - b.number);
+  sel.innerHTML = `<option value="">Kamera penuh</option>` + list.map(r =>
+    `<option value="${r.id}">${r.isPlayer ? '★ ' : ''}#${r.number} ${esc(surname(r.name))} · ${teamOf(r.teamId).short || teamOf(r.teamId).name}</option>`).join('');
+  sel.value = '';
+}
+
+function setFollow(id) {
+  const r = riderRS(id);
+  RS.followId = r ? r.id : null;
+  if (r) RS.lastFollowId = r.id;
+  RS.focus = !!r;
+  document.getElementById('follow-select').value = r ? String(r.id) : '';
+  document.querySelectorAll('.tw-row').forEach(row => row.classList.toggle('tw-follow', !!r && row.id === `tw-${r.id}`));
+  updateMeCard();
+}
+
 function updateMeCard() {
-  const me = RS.riders.find(r => r.isPlayer);
+  const me = cardRider();
+  if (!me) return;
   const team = teamOf(me.teamId);
   const idx = RS.order.indexOf(me.id);
   const ahead = idx > 0 ? riderRS(RS.order[idx - 1]) : null;
@@ -458,10 +493,10 @@ function updateMeCard() {
   document.getElementById('me-card').innerHTML = `
     <div class="me-head" style="--tc:${team.color}">
       <div class="me-num" style="background:${team.color};color:${textOn(team.color)}">${me.number}</div>
-      <div class="me-id"><div class="me-name">★ ${esc(me.name)}</div><div class="me-team">${team.name}</div></div>
+      <div class="me-id"><div class="me-name">${me.isPlayer ? '★' : '🎯'} ${esc(me.name)}</div><div class="me-team">${team.name}</div></div>
       <div class="me-pos">${me.crashed ? 'DNF' : 'P' + (idx + 1)}</div>
     </div>
-    <div class="me-status">${status}</div>
+    <div class="me-status">${status}<span class="me-strat">${STRATEGIES[me.strat].icon} ${STRATEGIES[me.strat].label} · 🛞 ${Math.round(me.tyre)}%</span></div>
     <div class="me-grid">
       <div><label>Depan</label><b>${ahead ? esc(surname(ahead.name)) : '—'}</b><span>${ahead ? '-' + fmtG(me, ahead) : ''}</span></div>
       <div><label>Belakang</label><b>${behind ? esc(surname(behind.name)) : '—'}</b><span>${behind ? '+' + fmtG(behind, me) : ''}</span></div>
@@ -699,7 +734,7 @@ function aiDecide(r, ahead, behind, T, verbose) {
   else s = tyreAtEnd('normal') < 22 ? 'ban' : 'normal';
   r.strat = s;
   if (!verbose || s === prev || T - r.lastMsgT < 8) return;
-  const me = RS.riders.find(x => x.isPlayer);
+  const me = cardRider();
   const relevant = r.rank <= 5 || Math.abs(r.rank - me.rank) <= 1;
   if (!relevant) return;
   if (s === 'agresif' && left < 0.45) { r.lastMsgT = T; addLog(`🔥 ${nm(r)} mulai <b>menyerang</b>!`, Math.abs(r.rank - me.rank) <= 1 ? 'log-warn' : ''); }
@@ -771,6 +806,7 @@ function crashRider(r, verbose) {
     const t = svgEl('text', { class: 'crash-x', y: 4 }, boom); t.textContent = '✕';
     setTimeout(() => boom.remove(), 6000);
     if (r.isPlayer) showToast('💥 Pembalap Anda crash!');
+    else if (r.id === RS.followId) showToast(`💥 ${surname(r.name)} crash!`);
   }
 }
 
@@ -800,10 +836,18 @@ function renderFrame(force, dtReal = 0.016) {
   // kamera
   const svg = document.getElementById('track-svg');
   let target = { x: 0, y: 0, w: 1000, h: 600 };
-  if (RS.focus) {
-    const me = RS.riders.find(r => r.isPlayer);
-    const p = trackPoint(me.d, me.lane);
+  const fol = riderRS(RS.followId);
+  if (RS.focus && fol) {
+    const p = trackPoint(fol.finished ? fol.d + (RS.t - fol.finishT) * fol.baseV * 0.4 : fol.d, fol.lane);
     target = { x: p.x - 260, y: p.y - 156, w: 520, h: 312 };
+  }
+  // penanda pembalap yang diikuti
+  const mark = document.getElementById('follow-mark');
+  if (mark) {
+    if (fol && !fol.crashed && !fol.isPlayer) {
+      const p = trackPoint(fol.finished ? fol.d + (RS.t - fol.finishT) * fol.baseV * 0.4 : fol.d, fol.lane);
+      mark.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`); mark.style.display = '';
+    } else mark.style.display = 'none';
   }
   const k = force ? 1 : Math.min(1, dtReal * 4);
   for (const key of ['x', 'y', 'w', 'h']) RS.view[key] += (target[key] - RS.view[key]) * k;
@@ -853,13 +897,15 @@ function showResult(finishers, dnfs) {
     pod.appendChild(it);
   });
   // my summary
-  const me = RS.riders.find(r => r.isPlayer);
-  const myPos = finishers.findIndex(r => r.isPlayer);
-  const myR = playerRider();
-  const champPos = standings(RS.cls).findIndex(r => r.isPlayer) + 1;
+  // ringkasan: pemain (karier), atau pembalap yang diikuti / pemenang (menonton)
+  const me = RS.riders.find(r => r.isPlayer) || riderRS(RS.followId) || finishers[0] || RS.riders[0];
+  const myPos = finishers.indexOf(me);
+  const myR = riderOf(me.id);
+  const champPos = standings(RS.cls).indexOf(myR) + 1;
+  const tag = me.isPlayer ? '⭐' : '🎯';
   document.getElementById('result-my-summary').innerHTML = myPos < 0
-    ? `⭐ ${esc(me.name)}: <b class="pos-loss">DNF (crash)</b> · Start P${me.grid} · Klasemen P${champPos} (${myR.pts} poin)`
-    : `⭐ ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
+    ? `${tag} ${esc(me.name)}: <b class="pos-loss">DNF (crash)</b> · Start P${me.grid} · Klasemen P${champPos} (${myR.pts} poin)`
+    : `${tag} ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
   const used = Object.entries(me.stratLaps || {}).filter(([, d]) => d > 0.05);
   const tot = used.reduce((t, [, d]) => t + d, 0);
   if (tot > 0) document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">📻 Strategi: ${used.sort((a, b) => b[1] - a[1]).map(([id, d]) => `${STRATEGIES[id].icon} ${STRATEGIES[id].label} ${Math.round(d / tot * 100)}%`).join(' · ')} · 🛞 ban tersisa <b>${Math.round(me.tyre)}%</b></div>`;
@@ -911,7 +957,8 @@ function showToast(msg) {
 //  EVENTS
 // ─────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('btn-new-game').onclick = () => { showScreen('setup-screen'); buildSetupUI(); };
+  document.getElementById('btn-new-game').onclick = () => { showScreen('setup-screen'); setSetupMode(SETUP_MODE); };
+  document.querySelectorAll('#mode-pick .mode-btn').forEach(b => b.onclick = () => setSetupMode(b.dataset.mode));
   document.getElementById('btn-load-game').onclick = renderSavedGamesList;
   document.getElementById('btn-back-home').onclick = renderHome;
   ['my-name', 'my-number', 'my-nat', 'my-age'].forEach(id => document.getElementById(id).addEventListener('input', buildSetupUI));
@@ -919,7 +966,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('.spd-btn[data-speed]').forEach(b => b.onclick = () => setSpeed(Number(b.dataset.speed)));
   document.getElementById('skip-btn').onclick = () => { if (RS.running && !RS.done && confirm('Lewati sisa balapan dan langsung ke hasil?')) skipRace(); };
-  document.getElementById('focus-btn').onclick = (e) => { RS.focus = !RS.focus; e.currentTarget.classList.toggle('active', RS.focus); };
+  document.getElementById('follow-select').onchange = (e) => setFollow(e.target.value === '' ? null : Number(e.target.value));
   document.getElementById('gap-mode-btn').onclick = (e) => { RS.gapMode = RS.gapMode === 'gap' ? 'int' : 'gap'; e.currentTarget.textContent = RS.gapMode === 'gap' ? 'GAP' : 'INTERVAL'; updateTower(); };
   document.getElementById('qual-go-btn').onclick = () => { document.getElementById('qual-overlay').classList.add('hidden'); runStartLights(); };
   document.getElementById('exit-btn').onclick = () => {
@@ -927,7 +974,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   document.getElementById('next-circuit-btn').onclick = () => {
     document.getElementById('result-overlay').classList.add('hidden');
-    if (CS.currentRound >= TOTAL_ROUNDS) renderChampionshipScreen(); else startRound();
+    if (CS.currentRound >= TOTAL_ROUNDS || isWatch()) renderChampionshipScreen(); else startRound();
   };
   document.getElementById('view-champ-btn').onclick = () => { document.getElementById('result-overlay').classList.add('hidden'); renderChampionshipScreen(); };
   document.getElementById('champ-home-btn').onclick = renderHome;
@@ -940,7 +987,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.code === 'Space') { e.preventDefault(); setSpeed(RS.speed === 0 ? RS.prevSpeed : 0); }
     const map = { Digit1: 1, Digit2: 2, Digit3: 4, Digit4: 8 };
     if (map[e.code]) setSpeed(map[e.code]);
-    if (e.code === 'KeyF') document.getElementById('focus-btn').click();
+    if (e.code === 'KeyF') setFollow(RS.followId != null ? null : (RS.lastFollowId ?? RS.riders.find(r => r.isPlayer)?.id ?? RS.order[0]));
     const sk = STRAT_IDS.find(id => 'Key' + STRATEGIES[id].key === e.code);
     if (sk && RS.riders.length) setStrategy(sk);
   });

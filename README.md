@@ -4,8 +4,9 @@ Game simulasi karier balap motor berbasis browser (HTML + CSS + JavaScript murni
 Mulai dari **Moto3**, naik ke **Moto2**, kejar **MotoGP**, lalu tentukan sendiri kapan pensiun.
 
 ## Cara main
-Buka `index.html` di browser, pilih **NEW GAME**, lalu isi nama, nomor motor, negara, dan usia pembalap Anda.
-Motor Anda dikendarai AI. Anda memantau balapan dan mengambil keputusan karier: menerima atau menolak tawaran, dan kapan pensiun.
+Buka `index.html` di browser, pilih **NEW GAME**, lalu pilih mode:
+- **🏍️ Karier**: isi nama, nomor motor, negara, dan usia pembalap Anda. Motor Anda dikendarai AI. Anda memilih strategi balapan dan mengambil keputusan karier: menerima atau menolak tawaran, dan kapan pensiun.
+- **📺 Menonton**: tanpa pembalap sendiri. Sebelum tiap sirkuit, pilih ingin menonton **MotoGP, Moto2 atau Moto3**. Kelas lain tetap dihitung di latar belakang, jadi klasemen, juara dunia, transfer, dan promosi tetap berjalan.
 
 ## Download ke HP (layar penuh)
 Game ini bisa di-install seperti aplikasi (PWA), lalu dibuka dari ikon di layar utama: **layar penuh, otomatis landscape, dan bisa dimainkan offline**.
@@ -19,7 +20,14 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 
 ## Fitur
 - **3 kelas** dengan grid 2026 asli: Moto3 (20 pembalap, termasuk Veda Pratama #9 dan Hakim Danish #13), Moto2 (28), MotoGP (22). Ketiga kelas berjalan bersamaan setiap musim.
-- **Balapan serentak**: semua motor di lintasan sekaligus. Kecepatan ditentukan rating pembalap (55%) dan rating tim (45%), ditambah form harian. Ada duel, slipstream, salip-menyalip, kesalahan, dan crash.
+- **Balapan serentak**: semua motor di lintasan sekaligus. Kecepatan ditentukan skill pembalap dan rating motor, dengan bobot berbeda tiap kelas, ditambah form harian:
+  | Kelas | Skill pembalap | Motor/tim |
+  |---|---|---|
+  | Moto3 | 75% | 25% |
+  | Moto2 | 68% | 32% |
+  | MotoGP | 60% | 40% |
+
+  Pembalap jago tetap bisa juara dengan motor menengah, sementara pembalap jago di motor terbaik tetap paling diunggulkan. Ada duel, slipstream, salip-menyalip, kesalahan, dan crash.
 - **Strategi balapan**: pilih sebelum start dan ganti kapan saja selama balapan. Setiap strategi punya keuntungan dan konsekuensi:
   | Strategi | Keuntungan | Konsekuensi |
   |---|---|---|
@@ -32,14 +40,17 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
   Ban di bawah 30% kehilangan grip (makin lambat dan makin sering melebar). Kuncinya adalah **kapan** memakai tiap strategi, misalnya jaga ban dulu lalu agresif di lap-lap akhir.
 - **15 sirkuit dengan ciri khas masing-masing**: bentuk lintasan berbeda (termasuk Motegi berbentuk angka 8 dengan jembatan), suasana berbeda (gurun malam Losail, laut di Mandalika, Misano & Phillip Island, hutan Sachsenring, landasan pesawat Silverstone), serta karakter balap sendiri: **keausan ban** dan **kemudahan menyalip**. Karakter sirkuit tampil di popup kualifikasi. Bentuk lintasan adalah desain fiktif, bukan peta asli.
 - Kualifikasi, 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
-- Live timing yang bergerak sesuai posisi, panel pembalap Anda, komentar live, dan kamera fokus.
+- Live timing yang bergerak sesuai posisi, komentar live, dan **ikuti pembalap**: pilih pembalap mana pun di menu 🎯 atau ketuk namanya di live timing. Kamera mengikuti pembalap itu, dan panel bawah menampilkan posisi, lawan di depan/belakang, strategi, dan kondisi bannya.
 - **Umur & perkembangan**: skill naik di usia muda, stabil di usia puncak, dan menurun setelah 31 tahun.
 - **Akhir musim**:
   - Pembalap tua pensiun, pembalap terburuk bisa kehilangan kursi.
-  - Promosi berantai: Moto2 → MotoGP, lalu Moto3 → Moto2.
-  - Rookie baru (nama fiktif per negara) mengisi kursi kosong.
-  - Transfer antar tim dalam satu kelas.
-- **Tawaran untuk Anda**: tim lebih kuat di kelas yang sama, atau tawaran **naik kelas**. Anda bisa menerima atau menolak.
+  - **Rekrutmen berdasarkan nilai pasar**, bukan hanya posisi akhir. Nilai = skill pembalap + potensi usia (muda lebih dicari) + hasil musim ini.
+  - Promosi berantai: Moto2 → MotoGP, lalu Moto3 → Moto2. Kursi tim terkuat diberikan ke pembalap ber-nilai tertinggi.
+  - Talenta kelas bawah yang skill-nya sudah setara kelas atas bisa membuat tim kelas atas melepas pembalap terlemahnya.
+  - Bursa transfer: tim kuat merekrut pembalap ber-nilai tinggi dari tim yang lebih lemah. Pembalap berbakat di motor lemah tidak lagi terlewat.
+  - Rookie baru (nama fiktif per negara) mengisi kursi kosong. Sesekali muncul *wonderkid* yang langsung kompetitif.
+  - Rating motor berubah tiap musim, tapi perlahan kembali ke rata-rata sehingga jarak antar tim tidak terus melebar.
+- **Tawaran untuk Anda**: tim lebih kuat di kelas yang sama, atau tawaran **naik kelas**. Tawaran juga datang bila skill Anda tinggi meski hasil Anda kurang karena motor lemah. Anda bisa menerima atau menolak.
 - **Pensiun**: kapan saja di akhir musim (wajib di usia 40), lalu tampil ringkasan karier berisi gelar, kemenangan, podium, pole, dan rekap tiap musim.
 - Klasemen pembalap dan tim untuk ketiga kelas, riwayat karier, dan auto-save di browser.
 
@@ -48,7 +59,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 |---|---|
 | Spasi | Pause / lanjut |
 | 1 / 2 / 3 / 4 | Kecepatan 1x / 2x / 4x / 8x |
-| F | Fokus kamera ke pembalap Anda |
+| F | Ikuti pembalap (pemain/terakhir dipilih) / kamera penuh |
 | Q / W / E / R | Strategi Aman / Jaga Ban / Normal / Agresif |
 
 ## Struktur file
