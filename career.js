@@ -68,6 +68,15 @@ function makeRookie(cls, teamId, ageMin, ageMax, skMin, skMax) {
   return r;
 }
 
+// Pastikan tiap tim punya 2 pembalap (mis. kursi pemain yang kosong di mode menonton diisi rookie AI).
+function fillEmptySeats() {
+  const range = { moto3: [16, 18, 70, 78], moto2: [19, 21, 74, 80], motogp: [21, 23, 79, 84] };
+  CLASS_IDS.forEach(c => C(c).teams.forEach(t => {
+    let n = C(c).riders.filter(r => r.teamId === t.id).length;
+    while (n++ < 2) makeRookie(c, t.id, ...range[c]);
+  }));
+}
+
 function removeRider(r) { const arr = C(classOf(r)).riders; arr.splice(arr.indexOf(r), 1); }
 
 function moveRider(r, toCls, teamId) {
@@ -113,6 +122,7 @@ function initNewCareer() {
   CS.classes = freshClasses();
   addBaseRiders(CS.classes, CLASS_IDS);
   if (!watch) CS.classes.moto3.riders.push(newRider({ name, number: num, nat, skill: PLAYER_START_SKILL, teamId: PLAYER_TEAM, birth: START_YEAR - age, isPlayer: true }));
+  else fillEmptySeats();
   VIEW_CLS = watch ? 'motogp' : 'moto3';
   saveGame();
   renderChampionshipScreen();
@@ -180,7 +190,7 @@ function renderSavedGamesList() {
         <button class="btn-sg-load">${slot.phase === 'retired' ? '📜 LIHAT' : '▶ LANJUT'}</button>
         <button class="btn-sg-del">✕</button>
       </div>`;
-    row.querySelector('.btn-sg-load').onclick = () => { CS = migrateSave(slot); VIEW_CLS = isWatch() ? 'motogp' : playerCls(); continueCareer(); };
+    row.querySelector('.btn-sg-load').onclick = () => { CS = migrateSave(slot); if (isWatch()) { fillEmptySeats(); saveGame(); } VIEW_CLS = isWatch() ? 'motogp' : playerCls(); continueCareer(); };
     row.querySelector('.btn-sg-del').onclick = () => { if (confirm('Hapus save ini?')) { deleteSave(slot.id); renderSavedGamesList(); } };
     panel.appendChild(row);
   });
