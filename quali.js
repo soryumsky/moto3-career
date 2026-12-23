@@ -24,7 +24,7 @@ function startQualiSession(cls) {
   RS.poleId = null;
 
   // urutan keluar pit acak; pembalap lebih lambat cenderung keluar lebih awal
-  const out = shuffle([...C(cls).riders]).sort((a, b) => (perfOf(a) - perfOf(b)) * 0.15 + (Math.random() - 0.5));
+  const out = shuffle([...gridRiders(cls)]).sort((a, b) => (perfOf(a) - perfOf(b)) * 0.15 + (Math.random() - 0.5));
   RS.riders = out.map((r, i) => {
     const perf = racePerf(r, round), form = gauss() * 1.4;
     const lapSim = SIM_LAP * (1 + (95 - perf - form) * PERF_K);

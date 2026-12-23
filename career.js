@@ -106,6 +106,73 @@ function racePerf(r, round, { setup = null, wet = 0 } = {}) {
   const s = setup || (r.isPlayer ? playerSetup() : aiSetup(P));
   return perfOf(r) + (a.brake * P.brake + a.corner * (1 - P.brake)) * 0.35 + setupBonus(s, P) + wet * a.wet;
 }
+// Pembalap yang turun di ronde ini: tanpa yang cedera, dengan pembalap pengganti yang aktif.
+function gridRiders(cls) { return C(cls).riders.filter(r => !(r.injury > 0) && !(r.sub && !r.subActive)); }
+
+// ─────────────────────────────────────────────────────────────
+//  CEDERA & PEMBALAP PENGGANTI
+// ─────────────────────────────────────────────────────────────
+const SUB_SKILL = { moto3: [68, 75], moto2: [72, 78], motogp: [76, 82] };
+function injuryLabel(n) { return n === 1 ? '1 ronde' : `${n} ronde`; }
+// dipanggil untuk tiap pembalap yang crash; mengembalikan jumlah ronde absen (0 = tidak cedera)
+function rollInjury(r, round, wet = 0) {
+  if (r.sub || r.injury > 0) return 0;
+  if (Math.random() >= 0.11 * (1 - wet * 0.3)) return 0;      // jatuh di trek basah biasanya lebih "lembut"
+  const x = Math.random();
+  const n = x < 0.55 ? 1 : x < 0.85 ? 2 : x < 0.96 ? 3 : 4 + randInt(0, 2);
+  r.injury = n; r.injuredAt = round; r.injuries = (r.injuries || 0) + 1;
+  const cls = classOf(r);
+  // pengganti: pakai lagi pembalap pengganti tim ini bila ada, kalau tidak rekrut pembalap tes
+  let sub = C(cls).riders.find(x => x.sub && x.teamId === r.teamId && !x.subActive);
+  if (!sub) {
+    const [name, nat] = genName();
+    const [a, b] = SUB_SKILL[cls];
+    sub = newRider({ name, nat, number: freeNumber(cls), skill: randInt(a, b), birth: CS.year - randInt(22, 33), teamId: r.teamId });
+    sub.sub = true;
+    C(cls).riders.push(sub);
+  }
+  sub.subActive = true; sub.subFor = r.id;
+  (CS.injuryNews = CS.injuryNews || []).push({ id: r.id, subId: sub.id, n, round, cls });
+  return n;
+}
+// setelah satu ronde selesai: hitung mundur cedera, pembalap yang pulih kembali
+function tickInjuries(round) {
+  allRiders().forEach(r => {
+    if (!(r.injury > 0) || r.injuredAt === round) return;
+    r.injury--;
+    if (r.injury === 0) {
+      const sub = C(classOf(r)).riders.find(x => x.sub && x.subActive && x.subFor === r.id);
+      if (sub) sub.subActive = false;
+    }
+  });
+}
+// tutup satu ronde: hapus kualifikasi tersimpan, hitung mundur cedera, lanjut ronde berikutnya
+function finishRoundBookkeeping(round) {
+  delete qualiStore()[round];
+  tickInjuries(round);
+  CS.currentRound++;
+}
+// mode karier: pemain cedera → ronde ini disimulasikan tanpa pemain
+function skipInjuredRound() {
+  const round = CS.currentRound;
+  CLASS_IDS.forEach(c => quickRace(c, round));
+  finishRoundBookkeeping(round);
+  saveGame();
+  renderChampionshipScreen();
+}
+const playerInjured = () => { const me = playerRider(); return !!(me && me.injury > 0); };
+function injuryNewsHtml(round, cls) {
+  return (CS.injuryNews || []).filter(n => n.round === round && (!cls || n.cls === cls || riderOf(n.id)?.isPlayer)).map(n => {
+    const r = riderOf(n.id), sub = riderOf(n.subId); if (!r) return '';
+    return `<div class="inj-news">🚑 <b>${esc(r.name)}</b>${r.isPlayer ? ' (Anda)' : ''} cedera akibat crash — absen <b>${injuryLabel(n.n)}</b>${sub ? `, digantikan <b>${esc(sub.name)}</b>` : ''}.</div>`;
+  }).join('');
+}
+
+function healAll() {
+  allRiders().forEach(r => { r.injury = 0; });
+  CLASS_IDS.forEach(c => { C(c).riders = C(c).riders.filter(r => !r.sub); });
+}
+
 function standings(cls) { return [...C(cls).riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.podiums - a.podiums); }
 function teamsByRating(cls) { return [...C(cls).teams].sort((a, b) => b.rating - a.rating); }
 
@@ -398,7 +465,12 @@ function awardRace(cls, round, finishIds, dnfIds, gridOf, fastestId) {
     r.results.push({ round, pos: i + 1, pts, grid: gridOf[id] });
     teamOf(r.teamId).pts += pts;
   });
-  dnfIds.forEach(id => { const r = riderOf(id); r.dnf++; r.career.starts++; r.results.push({ round, pos: null, pts: 0, grid: gridOf[id], dnf: true }); });
+  const wet = avgWet(raceWeather(cls, round));
+  dnfIds.forEach(id => {
+    const r = riderOf(id); r.dnf++; r.career.starts++;
+    const inj = rollInjury(r, round, wet);
+    r.results.push({ round, pos: null, pts: 0, grid: gridOf[id], dnf: true, inj: inj || undefined });
+  });
   const poleId = Object.keys(gridOf).find(id => gridOf[id] === 1);
   if (poleId !== undefined) { const p = riderOf(Number(poleId)); p.poles++; p.career.poles++; }
   C(cls).results.push({ round, winnerId: finishIds[0], order: finishIds, dnf: dnfIds, fastestId });
@@ -415,7 +487,7 @@ function qualiDone(cls, round) { const d = qualiStore()[round]; return !!(d && d
 function simQuali(cls, round) {
   const lapReal = CIRCUITS[round].realLap * CLASSES[cls].lapFactor;
   const w = qualiWet(round);
-  return C(cls).riders.map(r => ({ id: r.id, time: lapReal * (1 + (95 - racePerf(r, round, { wet: w })) * PERF_K + gauss() * 0.0028 * (1 + w)) * (1 + 0.085 * w) }))
+  return gridRiders(cls).map(r => ({ id: r.id, time: lapReal * (1 + (95 - racePerf(r, round, { wet: w })) * PERF_K + gauss() * 0.0028 * (1 + w)) * (1 + 0.085 * w) }))
     .sort((a, b) => a.time - b.time);
 }
 function setQuali(cls, round, list, watched) {
@@ -426,15 +498,15 @@ function qualiFor(cls, round) {
   let q = d[round] && d[round][cls];
   if (!q) { setQuali(cls, round, simQuali(cls, round), false); q = d[round][cls]; }
   // pembalap yang tidak ada di daftar (mis. baru bergabung) ditaruh di belakang
-  const ids = new Set(C(cls).riders.map(r => r.id));
+  const ids = new Set(gridRiders(cls).map(r => r.id));
   const list = q.list.filter(x => ids.has(x.id));
   const maxT = list.length ? list[list.length - 1].time : 100;
-  C(cls).riders.forEach(r => { if (!list.some(x => x.id === r.id)) list.push({ id: r.id, time: maxT + 1 + Math.random() }); });
+  gridRiders(cls).forEach(r => { if (!list.some(x => x.id === r.id)) list.push({ id: r.id, time: maxT + 1 + Math.random() }); });
   return { list, watched: q.watched };
 }
 
 function quickRace(cls, round) {
-  const riders = C(cls).riders;
+  const riders = gridRiders(cls);
   const quali = qualiFor(cls, round).list;
   const gridOf = {}; quali.forEach((q, i) => { gridOf[q.id] = i + 1; });
   const W = raceWeather(cls, round), aw = avgWet(W), mixed = W.type === 'rain' || W.type === 'drying';
@@ -481,6 +553,13 @@ function renderChampionshipScreen() {
   el.appendChild(hdr);
   const sorted = standings(cls);
   const leaderPts = sorted[0].pts;
+  const out = C(cls).riders.filter(r => r.injury > 0);
+  if (out.length && !final) {
+    const strip = document.createElement('div'); strip.className = 'inj-strip';
+    strip.innerHTML = '🚑 Absen: ' + out.map(r => { const sub = C(cls).riders.find(x => x.sub && x.subActive && x.subFor === r.id);
+      return `<b>${esc(surname(r.name))}</b> (${injuryLabel(r.injury)} lagi${sub ? `, diganti ${esc(surname(sub.name))}` : ''})`; }).join(' · ');
+    el.appendChild(strip);
+  }
   sorted.forEach((r, i) => {
     const team = teamOf(r.teamId);
     const row = document.createElement('div');
@@ -490,7 +569,7 @@ function renderChampionshipScreen() {
     row.innerHTML = `
       <div class="driver-row-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
       <div class="res-num sm" style="background:${team.color};color:${textOn(team.color)}">${r.number}</div>
-      <div class="drv-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small class="nat">${esc(r.nat)}</small>${r.career.titles.length ? ` <small class="nat">🏆×${r.career.titles.length}</small>` : ''}<small>${team.name}</small></div>
+      <div class="drv-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small class="nat">${esc(r.nat)}</small>${r.injury > 0 ? ` <span class="inj-tag" title="Cedera, absen ${injuryLabel(r.injury)} lagi">🚑 ${r.injury}</span>` : ''}${r.sub ? ` <span class="sub-tag" title="Pembalap pengganti">${r.subActive ? 'PENGGANTI' : 'eks-pengganti'}</span>` : ''}${r.career.titles.length ? ` <small class="nat">🏆×${r.career.titles.length}</small>` : ''}<small>${team.name}</small></div>
       <div class="driver-stat">${ageOf(r)}</div>
       <div class="driver-stat">${r.skill}</div>
       <div class="driver-stat gold">${r.wins}</div>
@@ -502,7 +581,7 @@ function renderChampionshipScreen() {
   // teams
   const tl = document.getElementById('team-standings'); tl.innerHTML = '';
   [...C(cls).teams].sort((a, b) => b.pts - a.pts || b.rating - a.rating).forEach((t, i) => {
-    const riders = C(cls).riders.filter(r => r.teamId === t.id);
+    const riders = gridRiders(cls).filter(r => r.teamId === t.id);
     const row = document.createElement('div');
     row.className = 'constructor-row' + (riders.some(r => r.isPlayer) ? ' drv-me' : '');
     row.innerHTML = `
@@ -569,8 +648,14 @@ function renderChampionshipScreen() {
     else {
       const g = document.createElement('div'); g.className = 'session-group';
       const W = raceWeather(myCls, rnd);
-      g.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()} ${WEATHER_TXT[W.type][0]}`, () => { VIEW_CLS = null; startRound(); }));
-      g.title = 'Prakiraan: ' + WEATHER_TXT[W.type][1];
+      if (playerInjured()) {
+        g.innerHTML = `<span class="watch-label">🚑 Anda cedera (${injuryLabel(me.injury)} lagi)</span>`;
+        g.appendChild(btn('btn-continue-race btn-watch', `📺 TONTON ${CLASSES[myCls].label.toUpperCase()}`, () => { VIEW_CLS = myCls; startRound(myCls); }));
+        g.appendChild(btn('btn-continue-race', '⏩ LEWATI RONDE', skipInjuredRound));
+      } else {
+        g.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()} ${WEATHER_TXT[W.type][0]}`, () => { VIEW_CLS = null; startRound(); }));
+        g.title = 'Prakiraan: ' + WEATHER_TXT[W.type][1];
+      }
       footer.appendChild(g);
       footer.appendChild(btn('btn-to-home btn-train' + (CS.trainPts ? ' has-pts' : ''), `🏋️ LATIHAN${CS.trainPts ? ` (${CS.trainPts})` : ''}`, openTraining));
     }
@@ -612,6 +697,7 @@ function ageDelta(age) {
 
 function prepareSeasonEnd() {
   if (CS.phase !== 'season') return;
+  healAll();   // musim baru: semua pulih, pembalap pengganti kembali jadi pembalap tes
   const news = [];
   const N = (cls, icon, text) => news.push({ cls, icon, text });
   const stand = {};
@@ -994,7 +1080,7 @@ function showRiderCard(id) {
     <div class="rc-head" style="--tc:${t.color}">
       <div class="podium-token rc-num" style="background:${t.color};color:${textOn(t.color)}">${r.number}</div>
       <div><div class="rc-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small>${esc(r.nat)}</small></div>
-        <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill}</div></div>
+        <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill}${r.injury > 0 ? ` · <span class="inj-tag">🚑 cedera, absen ${injuryLabel(r.injury)} lagi</span>` : ''}${r.sub ? ' · <span class="sub-tag">pembalap pengganti</span>' : ''}</div></div>
     </div>
     ${titles.length ? `<div class="rc-titles">🏆 Juara Dunia: ${titles.join(' · ')}</div>` : ''}
     <div class="rc-attrs">${ATTRS.map(([k, label, icon]) => { const v = attrVal(r, k), o = ensureAttrs(r)[k];

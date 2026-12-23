@@ -930,8 +930,7 @@ function onRaceFinished() {
   const gridOf = {}; RS.riders.forEach(r => { gridOf[r.id] = r.grid; });
   awardRace(RS.cls, RS.round, finishers.map(r => r.id), dnfs.map(r => r.id), gridOf, RS.fastest.id);
   CLASS_IDS.filter(c => c !== RS.cls).forEach(c => quickRace(c, RS.round)); // kelas lain di latar belakang
-  delete qualiStore()[RS.round];
-  CS.currentRound++;
+  finishRoundBookkeeping(RS.round);
   saveGame();
   showResult(finishers, dnfs);
 }
@@ -961,6 +960,7 @@ function showResult(finishers, dnfs) {
     : `${tag} ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
   const used = Object.entries(me.stratLaps || {}).filter(([, d]) => d > 0.05);
   const tot = used.reduce((t, [, d]) => t + d, 0);
+  document.getElementById('result-my-summary').innerHTML += injuryNewsHtml(RS.round, RS.cls);
   if (tot > 0) document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">📻 Strategi: ${used.sort((a, b) => b[1] - a[1]).map(([id, d]) => `${STRATEGIES[id].icon} ${STRATEGIES[id].label} ${Math.round(d / tot * 100)}%`).join(' · ')} · 🛞 ban tersisa <b>${Math.round(me.tyre)}%</b></div>`;
   // list
   const list = document.getElementById('result-list'); list.innerHTML = '';
@@ -1094,7 +1094,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.res-tab').forEach(b => b.onclick = () => setResultTab(b.dataset.tab));
   document.getElementById('next-circuit-btn').onclick = () => {
     document.getElementById('result-overlay').classList.add('hidden');
-    if (CS.currentRound >= TOTAL_ROUNDS || isWatch()) renderChampionshipScreen(); else startRound();
+    if (CS.currentRound >= TOTAL_ROUNDS || isWatch() || playerInjured()) renderChampionshipScreen(); else startRound();
   };
   document.getElementById('view-champ-btn').onclick = () => { document.getElementById('result-overlay').classList.add('hidden'); renderChampionshipScreen(); };
   document.getElementById('champ-home-btn').onclick = renderHome;

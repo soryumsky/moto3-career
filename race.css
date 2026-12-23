@@ -664,3 +664,10 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
 .pit-btn:not(:disabled):not(.active) { opacity: .55; }
 .pit-btn.pit-ready { opacity: 1 !important; animation: pitpulse 1s ease-in-out infinite; }
 @keyframes pitpulse { 50% { box-shadow: 0 0 14px rgba(111, 168, 255, .9); } }
+
+/* ═══════════ v14: cedera ═══════════ */
+.inj-tag { display: inline-block; padding: 0 5px; border-radius: 4px; background: rgba(255, 77, 77, .16); color: #ff8a8a; font-size: 10px; font-weight: 800; }
+.sub-tag { display: inline-block; padding: 0 5px; border-radius: 4px; background: rgba(111, 168, 255, .15); color: #9cc2ff; font-size: 9px; font-weight: 800; letter-spacing: .05em; }
+.inj-strip { margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 77, 77, .35); background: rgba(255, 77, 77, .07); font-size: 12px; color: var(--text-secondary); }
+.inj-strip b { color: var(--text-primary); }
+.inj-news { margin-top: 5px; font-size: 12px; color: #ffb0b0; }
