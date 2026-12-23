@@ -223,6 +223,8 @@ function startRound(cls) {
     };
   });
   RS.order = RS.riders.map(r => r.id);
+  const rival = RS.riders.some(r => r.isPlayer) ? playerRival() : null;
+  RS.rivalId = rival && RS.riders.some(r => r.id === rival.id) ? rival.id : null;
 
   // ── UI ──
   showScreen('race-screen');
@@ -403,7 +405,7 @@ function buildTower() {
   RS.riders.forEach(rr => {
     const team = teamOf(rr.teamId);
     const row = document.createElement('div');
-    row.className = 'tw-row' + (rr.isPlayer ? ' tw-me' : '');
+    row.className = 'tw-row' + (rr.isPlayer ? ' tw-me' : '') + (RS.session !== 'quali' && rr.id === RS.rivalId ? ' tw-rival' : '');
     row.onclick = () => setFollow(RS.followId === rr.id ? null : rr.id);
     row.id = `tw-${rr.id}`;
     row.innerHTML = `
@@ -703,8 +705,9 @@ function simStep(dt, verbose) {
         const key = a.id + '-' + b.id;
         if (verbose && (i < 5 || a.isPlayer || b.isPlayer) && (!RS.passCooldown[key] || T - RS.passCooldown[key] > 6)) {
           RS.passCooldown[key] = T; RS.passCooldown[b.id + '-' + a.id] = T;
+          const vsRival = (a.isPlayer && b.id === RS.rivalId) || (b.isPlayer && a.id === RS.rivalId);
           const msg = i === 0 ? `🏆 ${nm(a)} merebut <b>pimpinan</b> dari ${nm(b)}!`
-            : `⚔️ ${nm(a)} menyalip ${nm(b)} untuk <b>P${i + 1}</b>`;
+            : `⚔️ ${nm(a)} menyalip ${nm(b)} untuk <b>P${i + 1}</b>` + (vsRival ? (a.isPlayer ? ' — <b>rival Anda tertinggal!</b>' : ' — <b>rival Anda lewat!</b>') : '');
           if ([a.id, b.id].includes(RS.followId) || a.isPlayer || b.isPlayer) AUDIO.play('whoosh');
           addLog(msg, a.isPlayer ? 'log-me' : b.isPlayer ? 'log-me-lost' : (i === 0 ? 'log-finish' : ''));
         }
@@ -960,6 +963,10 @@ function showResult(finishers, dnfs) {
     : `${tag} ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
   const used = Object.entries(me.stratLaps || {}).filter(([, d]) => d > 0.05);
   const tot = used.reduce((t, [, d]) => t + d, 0);
+  if (me.isPlayer && RS.rivalId) {
+    const rv = riderOf(RS.rivalId), o = h2h(myR, rv), rp = finishers.findIndex(x => x.id === RS.rivalId);
+    document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">⚔️ Rival ${esc(surname(rv.name))}: ${rp < 0 ? 'DNF' : 'P' + (rp + 1)} · head-to-head musim ini <b>${o.a}–${o.b}</b> · poin ${o.ptsA}–${o.ptsB}</div>`;
+  }
   document.getElementById('result-my-summary').innerHTML += injuryNewsHtml(RS.round, RS.cls);
   if (tot > 0) document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">📻 Strategi: ${used.sort((a, b) => b[1] - a[1]).map(([id, d]) => `${STRATEGIES[id].icon} ${STRATEGIES[id].label} ${Math.round(d / tot * 100)}%`).join(' · ')} · 🛞 ban tersisa <b>${Math.round(me.tyre)}%</b></div>`;
   // list

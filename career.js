@@ -173,6 +173,52 @@ function healAll() {
   CLASS_IDS.forEach(c => { C(c).riders = C(c).riders.filter(r => !r.sub); });
 }
 
+// ─────────────────────────────────────────────────────────────
+//  RIVAL & HEAD-TO-HEAD
+// ─────────────────────────────────────────────────────────────
+// Perbandingan dua pembalap musim ini (ronde yang diikuti keduanya).
+function h2h(a, b) {
+  const o = { races: 0, a: 0, b: 0, qa: 0, qb: 0, ptsA: a.pts, ptsB: b.pts, winsA: a.wins, winsB: b.wins };
+  a.results.forEach(x => {
+    const y = b.results.find(z => z.round === x.round); if (!y) return;
+    if (x.dnf && y.dnf) return;
+    o.races++;
+    if (y.dnf || (!x.dnf && x.pos < y.pos)) o.a++; else o.b++;
+    if (x.grid && y.grid) { if (x.grid < y.grid) o.qa++; else o.qb++; }
+  });
+  return o;
+}
+function h2hHtml(a, b, title, compact) {
+  const o = h2h(a, b), ta = teamOf(a.teamId), tb = teamOf(b.teamId);
+  if (compact) {
+    const c = (va, vb, l) => `<span class="h2h-chip">${l} <b class="${va > vb ? 'h2h-win' : ''}">${va}</b>–<b class="${vb > va ? 'h2h-win' : ''}">${vb}</b></span>`;
+    return `<div class="h2h-box h2h-compact"><div class="h2h-title">${title}</div>
+      <div class="h2h-line"><span class="rider-link" data-rider="${a.id}"><i class="rc-dot" style="background:${ta.color}"></i>${a.isPlayer ? '★ ' : ''}${esc(surname(a.name))}</span> <em>vs</em>
+      <span class="rider-link" data-rider="${b.id}"><i class="rc-dot" style="background:${tb.color}"></i>${b.isPlayer ? '★ ' : ''}${esc(surname(b.name))}</span>
+      ${c(o.ptsA, o.ptsB, 'Poin')}${c(o.a, o.b, 'Finis')}${c(o.qa, o.qb, 'Start')}${c(o.winsA, o.winsB, 'Menang')}</div></div>`;
+  }
+  const row = (va, label, vb) => { const w = va === vb ? '' : va > vb ? 'a' : 'b';
+    return `<div class="h2h-row"><b class="${w === 'a' ? 'h2h-win' : ''}">${va}</b><span>${label}</span><b class="${w === 'b' ? 'h2h-win' : ''}">${vb}</b></div>`; };
+  return `<div class="h2h-box">${title ? `<div class="h2h-title">${title}</div>` : ''}
+    <div class="h2h-head"><span class="rider-link" data-rider="${a.id}"><i class="rc-dot" style="background:${ta.color}"></i>${a.isPlayer ? '★ ' : ''}${esc(surname(a.name))}</span><em>vs</em>
+      <span class="rider-link" data-rider="${b.id}">${b.isPlayer ? '★ ' : ''}${esc(surname(b.name))}<i class="rc-dot" style="background:${tb.color}"></i></span></div>
+    ${row(o.ptsA, 'Poin', o.ptsB)}${row(o.a, 'Finis lebih depan', o.b)}${row(o.qa, 'Start lebih depan', o.qb)}${row(o.winsA, 'Kemenangan', o.winsB)}
+    ${o.races ? '' : '<div class="h2h-empty">Belum pernah balapan bersama musim ini.</div>'}</div>`;
+}
+// Rival pemain (karier): pembalap sekelas dengan kemampuan paling mirip, berganti tiap musim.
+function playerRival() {
+  const me = playerRider(); if (!me || isWatch()) return null;
+  const cls = playerCls();
+  let r = CS.rival && CS.rival.season === CS.season ? riderOf(CS.rival.id) : null;
+  if (r && classOf(r) === cls && !r.sub) return r;
+  const cands = C(cls).riders.filter(x => !x.isPlayer && !x.sub);
+  if (!cands.length) return null;
+  const score = (x) => Math.abs(x.skill - me.skill) + Math.abs(ageOf(x) - ageOf(me)) * 0.4 + Math.random() * 1.5;
+  r = cands.sort((x, y) => score(x) - score(y))[0];
+  CS.rival = { id: r.id, season: CS.season };
+  return r;
+}
+
 function standings(cls) { return [...C(cls).riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.podiums - a.podiums); }
 function teamsByRating(cls) { return [...C(cls).teams].sort((a, b) => b.rating - a.rating); }
 
@@ -553,6 +599,16 @@ function renderChampionshipScreen() {
   el.appendChild(hdr);
   const sorted = standings(cls);
   const leaderPts = sorted[0].pts;
+  const rival = playerRival();
+  if (rival && cls === myCls) {
+    const box = document.createElement('div'); box.className = 'rival-strip';
+    box.innerHTML = h2hHtml(me, rival, '⚔️ RIVAL MUSIM INI', true);
+    el.appendChild(box);
+  } else if (C(cls).results.length && sorted[1] && (watch || cls !== myCls)) {
+    const box = document.createElement('div'); box.className = 'rival-strip';
+    box.innerHTML = h2hHtml(sorted[0], sorted[1], final ? '🏆 DUEL GELAR' : '🏆 PEREBUTAN GELAR', true);
+    el.appendChild(box);
+  }
   const out = C(cls).riders.filter(r => r.injury > 0);
   if (out.length && !final) {
     const strip = document.createElement('div'); strip.className = 'inj-strip';
@@ -1088,7 +1144,14 @@ function showRiderCard(id) {
     <div class="rc-stats">${stat(cr.starts, 'Start')}${stat(cr.wins, 'Menang')}${stat(cr.podiums, 'Podium')}${stat(cr.poles, 'Pole')}${stat(cr.pts, 'Poin')}${stat(titles.length, 'Gelar')}</div>
     <div class="rc-table-wrap"><table class="rc-table"><thead><tr><th>Tahun</th><th>Kelas</th><th>Tim</th><th>Pos</th><th>Poin</th><th>Win</th><th>Pod</th><th>RTG</th></tr></thead>
       <tbody>${now}${rows}</tbody></table></div>
-    <div class="rc-note">Riwayat tercatat sejak musim ${START_YEAR}. Baris pertama = musim berjalan${done ? ` (${done}/${TOTAL_ROUNDS} ronde)` : ''}.</div>`;
+    <div class="rc-note">Riwayat tercatat sejak musim ${START_YEAR}. Baris pertama = musim berjalan${done ? ` (${done}/${TOTAL_ROUNDS} ronde)` : ''}.</div>
+    <div class="rc-h2h"><label>⚔️ Head-to-head musim ini vs <select id="rc-h2h-sel">${standings(cls).filter(x => x !== r).map(x =>
+      `<option value="${x.id}">${x.isPlayer ? '★ ' : ''}${esc(x.name)}</option>`).join('')}</select></label><div id="rc-h2h-out"></div></div>`;
+  const sel = box.querySelector('#rc-h2h-sel');
+  const me = playerRider(), def = r.isPlayer ? playerRival() : (me && classOf(me) === cls && me !== r ? me : standings(cls).find(x => x !== r));
+  if (def) sel.value = def.id;
+  const draw = () => { const o = riderOf(Number(sel.value)); box.querySelector('#rc-h2h-out').innerHTML = o ? h2hHtml(r, o) : ''; };
+  sel.onchange = draw; draw();
   box.classList.remove('hidden');
 }
 
