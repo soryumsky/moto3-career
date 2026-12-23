@@ -253,7 +253,7 @@ const AUDIO = (() => {
       target = 0.22 + e.thr * 0.6;
       e.rpm += (target - e.rpm) * Math.min(1, dtReal * 9);
       e.gear = 1;
-    } else if (fol.finished || RS.speed === 0) {    // finis / pause: kembali idle
+    } else if (fol.finished || fol.waiting || RS.speed === 0) {    // finis / pause: kembali idle
       e.thr = 0; e.rpm += (0.2 - e.rpm) * Math.min(1, dtReal * 2);
       vol *= fol.finished ? Math.max(0.15, 1 - (RS.t - fol.finishT) / 6) : 0.4;
     } else {
@@ -284,7 +284,7 @@ const AUDIO = (() => {
 
     // rombongan: makin ramai bila banyak motor dekat pembalap yang diikuti
     let near = 0;
-    if (RS.started) RS.riders.forEach(r => { if (r !== fol && !r.crashed && !r.finished && Math.abs(r.d - fol.d) < 0.035) near++; });
+    if (RS.started) RS.riders.forEach(r => { if (r !== fol && !r.crashed && !r.finished && !r.waiting && Math.abs(r.d - fol.d) < 0.035) near++; });
     const packVol = RS.speed === 0 ? 0.02 : 0.05 + Math.min(1, near / 5) * 0.12 + e.startBoost * 0.2 + (RS.started ? 0 : 0.06);
     e.packOut.gain.setTargetAtTime(packVol, t, 0.3);
     e.pack.forEach(p => {

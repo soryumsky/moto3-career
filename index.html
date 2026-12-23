@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Road to MotoGP" />
-  <link rel="stylesheet" href="style.css?v=12" />
-  <link rel="stylesheet" href="race.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="race.css?v=13" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
 </head>
 <body>
@@ -148,6 +148,7 @@
           <span class="meta-sep">|</span>
           <span class="meta-item">Ronde <span id="race-round">1</span>/<span id="race-total">15</span></span>
           <span class="meta-sep">|</span>
+          <span class="meta-item session-tag hidden" id="session-tag">⏱ KUALIFIKASI</span>
           <span class="meta-item lap-counter">LAP <span id="race-lap">0</span>/<span id="race-laps-total">10</span></span>
         </div>
       </div>
@@ -206,6 +207,7 @@
         <div class="finish-full-standings" id="qual-list"></div>
         <div class="result-actions">
           <button id="qual-go-btn" class="btn-next-circuit">🏁 KE GRID START</button>
+          <button id="qual-back-btn" class="btn-view-champ hidden">📊 KLASEMEN</button>
         </div>
       </div>
     </div>
@@ -301,10 +303,11 @@
   <div id="rider-card" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
       <div class="ig-modal rc-modal"><button class="rc-close" aria-label="Tutup">✕</button><div class="rc-body"></div></div>
     </div>
-  <script src="data.js?v=12"></script>
-  <script src="audio.js?v=12"></script>
-  <script src="script.js?v=12"></script>
-  <script src="career.js?v=12"></script>
-  <script src="pwa.js?v=12"></script>
+  <script src="data.js?v=13"></script>
+  <script src="audio.js?v=13"></script>
+  <script src="script.js?v=13"></script>
+  <script src="career.js?v=13"></script>
+  <script src="quali.js?v=13"></script>
+  <script src="pwa.js?v=13"></script>
 </body>
 </html>

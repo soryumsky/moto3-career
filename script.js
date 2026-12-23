@@ -183,6 +183,8 @@ function stopRaceLoop() { RS.running = false; cancelAnimationFrame(RS.raf); AUDI
 function startRound(cls) {
   const round = CS.currentRound;
   const circuit = CIRCUITS[round];
+  stopRaceLoop();
+  RS.session = 'race';
   RS.cls = cls || (isWatch() ? 'motogp' : playerCls());
   const lapReal = circuit.realLap * CLASSES[RS.cls].lapFactor;
   RS.round = round; RS.circuit = circuit; RS.laps = lapsFor(RS.cls, round);
@@ -192,12 +194,9 @@ function startRound(cls) {
   RS.lapCount = {};   // berapa pembalap sudah melewati garis di lap ke-n (untuk grafik posisi)
   RS.passCooldown = {}; RS.focus = false; RS.followId = null; RS.lastFollowId = null; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
 
-  // ── Qualifying ──
-  const quali = C(RS.cls).riders.map(r => {
-    const perf = perfOf(r);
-    const lap = lapReal * (1 + (95 - perf) * PERF_K + gauss() * 0.0028);
-    return { id: r.id, time: lap };
-  }).sort((a, b) => a.time - b.time);
+  // ── Qualifying: hasil sesi yang ditonton, atau simulasi otomatis ──
+  const Q = qualiFor(RS.cls, round), quali = Q.list;
+  RS.qualiWatched = Q.watched;
 
   // ── Race riders ──
   RS.riders = quali.map((q, gi) => {
@@ -232,6 +231,7 @@ function startRound(cls) {
   document.getElementById('race-total').textContent = TOTAL_ROUNDS;
   document.getElementById('race-laps-total').textContent = RS.laps;
   document.getElementById('race-lap').textContent = 0;
+  setSessionHeader(false);
   document.getElementById('race-log').innerHTML = '';
   const hasPlayer = RS.riders.some(r => r.isPlayer);
   document.getElementById('strat-bar').classList.toggle('hidden', !hasPlayer);
@@ -245,7 +245,7 @@ function startRound(cls) {
   renderFrame(true);
   updateTower(); updateMeCard();
   document.getElementById('race-clock').textContent = '0:00.0';
-  showQualifying(quali);
+  showQualifying(quali, 'race');
 }
 
 function circuitTraits(c) {
@@ -253,8 +253,16 @@ function circuitTraits(c) {
   return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span></div>`;
 }
 
-function showQualifying(quali) {
+// mode 'race' = sebelum balapan (pilih strategi, ke grid) · 'session' = akhir sesi kualifikasi yang ditonton
+function showQualifying(quali, mode = 'race') {
   const circuit = RS.circuit;
+  const session = mode === 'session';
+  const canRace = isWatch() || RS.cls === playerCls();
+  document.querySelector('#qual-overlay .finish-title').textContent = session ? `HASIL KUALIFIKASI ${CLASSES[RS.cls].label.toUpperCase()}` : 'GRID START';
+  const go = document.getElementById('qual-go-btn');
+  go.classList.toggle('hidden', session && !canRace);
+  go.innerHTML = session ? `🏁 KE BALAPAN ${CLASSES[RS.cls].label.toUpperCase()}` : '🏁 KE GRID START';
+  document.getElementById('qual-back-btn').classList.toggle('hidden', !session);
   document.getElementById('qual-circuit').innerHTML = `Ronde ${RS.round + 1} — ${circuit.name} (${circuit.country})${circuitTraits(circuit)}`;
   const list = document.getElementById('qual-list');
   list.innerHTML = '';
@@ -268,18 +276,19 @@ function showQualifying(quali) {
       <div class="res-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
       <div class="res-num" style="background:${team.color};color:${textOn(team.color)}">${r.number}</div>
       <div class="res-name">${esc(r.name)}${r.isPlayer ? ' <span class="me-tag">ANDA</span>' : ''}<small>${team.name}</small></div>
-      <div class="res-time">${fmtTime(q.time)}</div>
+      <div class="res-time">${q.noTime ? '<span class="tw-dim">tanpa waktu</span>' : fmtTime(q.time)}</div>
       <div class="res-gap">${i === 0 ? (`<span class="pole-tag">POLE</span>`) : '+' + (q.time - poleT).toFixed(3)}</div>`;
     list.appendChild(row);
   });
   const myIdx = quali.findIndex(q => riderOf(q.id).isPlayer);
   const pole = riderOf(quali[0].id);
-  document.getElementById('qual-my-summary').innerHTML = myIdx >= 0
-    ? `⭐ Anda start dari <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1}`
-    : `📺 ${CLASSES[RS.cls].label} · Pole position: <b>${esc(pole.name)}</b> (${teamOf(pole.teamId).name}) · Pilih pembalap yang ingin diikuti lewat menu 🎯 atau ketuk namanya di live timing.`;
+  const src = session ? '' : RS.qualiWatched ? ' <small class="tw-dim">(dari sesi kualifikasi yang Anda tonton)</small>' : ' <small class="tw-dim">(kualifikasi disimulasikan)</small>';
+  document.getElementById('qual-my-summary').innerHTML = (myIdx >= 0
+    ? `⭐ Anda ${session ? 'kualifikasi' : 'start dari'} <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1} · Pole: <b>${esc(pole.name)}</b>`
+    : `${session ? '⏱' : '📺'} ${CLASSES[RS.cls].label} · Pole position: <b>${esc(pole.name)}</b> (${teamOf(pole.teamId).name})${session ? '' : ' · Pilih pembalap yang ingin diikuti lewat menu 🎯 atau ketuk namanya di live timing.'}`) + src;
   const qs = document.getElementById('qual-strat');
-  qs.classList.toggle('hidden', myIdx < 0);
-  if (myIdx >= 0) buildStrategyPicker();
+  qs.classList.toggle('hidden', myIdx < 0 || session);
+  if (myIdx >= 0 && !session) buildStrategyPicker();
   document.getElementById('qual-overlay').classList.remove('hidden');
 }
 
@@ -413,6 +422,7 @@ function gapSeconds(rr, ref) {
 }
 
 function updateTower() {
+  if (RS.session === 'quali') return updateTowerQuali();
   const leader = riderRS(RS.order[0]);
   RS.order.forEach((id, i) => {
     const rr = riderRS(id);
@@ -475,6 +485,7 @@ function setFollow(id) {
 function updateMeCard() {
   const me = cardRider();
   if (!me) return;
+  if (RS.session === 'quali') return updateMeCardQuali(me);
   const team = teamOf(me.teamId);
   const idx = RS.order.indexOf(me.id);
   const ahead = idx > 0 ? riderRS(RS.order[idx - 1]) : null;
@@ -516,7 +527,7 @@ function addLog(msg, type = '') {
   const e = document.createElement('div');
   e.className = `log-entry ${type}`;
   const lap = Math.max(0, Math.min(RS.laps, Math.floor(riderRS(RS.order[0])?.d ?? 0) + 1));
-  e.innerHTML = `<span class="log-lap">L${RS.started ? lap : 0}</span> ${msg}`;
+  e.innerHTML = `<span class="log-lap">${RS.session === 'quali' ? 'Q' : 'L' + (RS.started ? lap : 0)}</span> ${msg}`;
   log.insertBefore(e, log.firstChild);
   while (log.children.length > 80) log.removeChild(log.lastChild);
 }
@@ -568,7 +579,8 @@ function loop(ts) {
   RS.lastTs = ts;
   if (RS.started && !RS.done && RS.speed > 0) {
     let simDt = dtReal * RS.speed;
-    while (simDt > 1e-6) { const st = Math.min(SUBSTEP, simDt); simStep(st, true); simDt -= st; if (RS.done) break; }
+    const step = RS.session === 'quali' ? qualiStep : simStep;
+    while (simDt > 1e-6) { const st = Math.min(SUBSTEP, simDt); step(st, true); simDt -= st; if (RS.done) break; }
   }
   renderFrame(false, dtReal);
   AUDIO.update(dtReal);
@@ -640,8 +652,9 @@ function simStep(dt, verbose) {
     if (r.d > 0) wearTyre(r, v * dt, verbose);
     const newLap = Math.floor(r.d);
     if (newLap > prevLap && newLap >= 1) {
-      const lt = T - r.lapStart;
-      r.lapStart = T; r.lapsDone = newLap;
+      const tx = T - (r.d - newLap) / Math.max(v, 1e-6);   // saat tepat melewati garis (interpolasi)
+      const lt = tx - r.lapStart;
+      r.lapStart = tx; r.lapsDone = newLap;
       RS.lapCount[newLap] = (RS.lapCount[newLap] || 0) + 1;
       (r.lapPos = r.lapPos || [])[newLap] = RS.lapCount[newLap];   // posisi saat melewati garis lap ini
       r.lastLap = lt;
@@ -837,6 +850,7 @@ function renderFrame(force, dtReal = 0.016) {
     const g = document.getElementById(`rider-${r.id}`);
     if (!g) return;
     if (r.crashed) { g.style.opacity = '0'; return; }
+    if (RS.session === 'quali') g.style.opacity = r.waiting || (r.finished && RS.t - r.finishT > 1) ? '0' : '';
     if (r.finished && RS.t - r.finishT > 2.5) { g.style.opacity = '0.25'; }
     const p = trackPoint(r.finished ? r.d + (RS.t - r.finishT) * r.baseV * 0.4 : r.d, r.lane);
     g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
@@ -869,6 +883,7 @@ function renderFrame(force, dtReal = 0.016) {
 // ─────────────────────────────────────────────────────────────
 function skipRace() {
   if (RS.done) return;
+  if (RS.session === 'quali') { skipQuali(); return; }
   if (!RS.started) { RS.started = true; document.getElementById('start-lights').classList.add('hidden'); }
   let guard = 0;
   AUDIO.raceStop();
@@ -887,6 +902,7 @@ function onRaceFinished() {
   const gridOf = {}; RS.riders.forEach(r => { gridOf[r.id] = r.grid; });
   awardRace(RS.cls, RS.round, finishers.map(r => r.id), dnfs.map(r => r.id), gridOf, RS.fastest.id);
   CLASS_IDS.filter(c => c !== RS.cls).forEach(c => quickRace(c, RS.round)); // kelas lain di latar belakang
+  delete qualiStore()[RS.round];
   CS.currentRound++;
   saveGame();
   showResult(finishers, dnfs);
@@ -1036,9 +1052,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('skip-btn').onclick = () => { if (RS.running && !RS.done && confirm('Lewati sisa balapan dan langsung ke hasil?')) skipRace(); };
   document.getElementById('follow-select').onchange = (e) => setFollow(e.target.value === '' ? null : Number(e.target.value));
   document.getElementById('gap-mode-btn').onclick = (e) => { RS.gapMode = RS.gapMode === 'gap' ? 'int' : 'gap'; e.currentTarget.textContent = RS.gapMode === 'gap' ? 'GAP' : 'INTERVAL'; updateTower(); };
-  document.getElementById('qual-go-btn').onclick = () => { document.getElementById('qual-overlay').classList.add('hidden'); runStartLights(); };
+  document.getElementById('qual-go-btn').onclick = () => {
+    document.getElementById('qual-overlay').classList.add('hidden');
+    if (RS.session === 'quali') { VIEW_CLS = RS.cls; startRound(RS.cls); } else runStartLights();
+  };
+  document.getElementById('qual-back-btn').onclick = () => { document.getElementById('qual-overlay').classList.add('hidden'); stopRaceLoop(); renderChampionshipScreen(); };
   document.getElementById('exit-btn').onclick = () => {
-    if (confirm('Keluar ke klasemen? Balapan ini akan dibatalkan (hasil balapan sebelumnya tetap tersimpan).')) { stopRaceLoop(); renderChampionshipScreen(); }
+    const q = RS.session === 'quali';
+    if (confirm(q ? 'Keluar ke klasemen? Sesi kualifikasi ini dibatalkan (grid akan disimulasikan).' : 'Keluar ke klasemen? Balapan ini akan dibatalkan (hasil balapan sebelumnya tetap tersimpan).')) {
+      stopRaceLoop(); document.getElementById('qual-overlay').classList.add('hidden'); renderChampionshipScreen();
+    }
   };
   document.querySelectorAll('.res-tab').forEach(b => b.onclick = () => setResultTab(b.dataset.tab));
   document.getElementById('next-circuit-btn').onclick = () => {

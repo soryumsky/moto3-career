@@ -597,3 +597,17 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
   .res-tab { padding: 4px 8px; font-size: 12px; }
   .lc-scroll { max-height: 58vh; }
 }
+
+/* ═══════════ v11: kualifikasi ═══════════ */
+.session-tag { color: #6fe3ff; font-weight: 800; letter-spacing: .08em; }
+.champ-footer { flex-wrap: wrap; }
+.session-title { color: var(--text-secondary); font-weight: 700; font-size: 14px; }
+.session-title small { color: var(--text-dim); margin-left: 4px; }
+.session-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255, 255, 255, .02); }
+.session-group .btn-continue-race { padding: 9px 14px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .champ-footer { gap: 6px; padding: 4px 8px; }
+  .session-title { font-size: 11px; }
+  .session-group { padding: 2px 6px; gap: 4px; }
+  .session-group .btn-continue-race { padding: 6px 9px; font-size: 9px; }
+}

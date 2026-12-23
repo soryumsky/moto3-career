@@ -324,9 +324,37 @@ function awardRace(cls, round, finishIds, dnfIds, gridOf, fastestId) {
   C(cls).results.push({ round, winnerId: finishIds[0], order: finishIds, dnf: dnfIds, fastestId });
 }
 
+// ── Kualifikasi ──
+// Hasil kualifikasi per ronde & kelas disimpan di CS.quali; dari sesi yang ditonton,
+// atau disimulasikan otomatis saat dibutuhkan (balapan / kelas latar belakang).
+function qualiStore() {
+  if (!CS.quali || CS.quali.season !== CS.season) CS.quali = { season: CS.season, data: {} };
+  return CS.quali.data;
+}
+function qualiDone(cls, round) { const d = qualiStore()[round]; return !!(d && d[cls]); }
+function simQuali(cls, round) {
+  const lapReal = CIRCUITS[round].realLap * CLASSES[cls].lapFactor;
+  return C(cls).riders.map(r => ({ id: r.id, time: lapReal * (1 + (95 - perfOf(r)) * PERF_K + gauss() * 0.0028) }))
+    .sort((a, b) => a.time - b.time);
+}
+function setQuali(cls, round, list, watched) {
+  const d = qualiStore(); (d[round] = d[round] || {})[cls] = { list, watched: !!watched };
+}
+function qualiFor(cls, round) {
+  const d = qualiStore();
+  let q = d[round] && d[round][cls];
+  if (!q) { setQuali(cls, round, simQuali(cls, round), false); q = d[round][cls]; }
+  // pembalap yang tidak ada di daftar (mis. baru bergabung) ditaruh di belakang
+  const ids = new Set(C(cls).riders.map(r => r.id));
+  const list = q.list.filter(x => ids.has(x.id));
+  const maxT = list.length ? list[list.length - 1].time : 100;
+  C(cls).riders.forEach(r => { if (!list.some(x => x.id === r.id)) list.push({ id: r.id, time: maxT + 1 + Math.random() }); });
+  return { list, watched: q.watched };
+}
+
 function quickRace(cls, round) {
   const riders = C(cls).riders;
-  const quali = riders.map(r => ({ id: r.id, q: (95 - perfOf(r)) + gauss() * 2.2 })).sort((a, b) => a.q - b.q);
+  const quali = qualiFor(cls, round).list;
   const gridOf = {}; quali.forEach((q, i) => { gridOf[q.id] = i + 1; });
   const res = riders.map(r => {
     const perf = perfOf(r), form = gauss() * 2.0;
@@ -438,15 +466,27 @@ function renderChampionshipScreen() {
   } else {
     banner.classList.add('hidden');
     const c = CIRCUITS[CS.currentRound];
-    if (watch) {
-      const lbl = document.createElement('span'); lbl.className = 'watch-label';
-      lbl.innerHTML = `📺 Tonton di <b>${c.name}</b>:`; footer.appendChild(lbl);
-      ['motogp', 'moto2', 'moto3'].forEach(k => {
-        const b = btn('btn-continue-race btn-watch', CLASSES[k].label.toUpperCase(), () => { VIEW_CLS = k; startRound(k); });
-        b.style.setProperty('--cc', CLASSES[k].color); footer.appendChild(b);
+    const grp = (label, kinds) => {
+      const g = document.createElement('div'); g.className = 'session-group';
+      g.innerHTML = `<span class="watch-label">${label}</span>`;
+      kinds.forEach(([k, fn, extra]) => {
+        const b = btn('btn-continue-race btn-watch', CLASSES[k].label.toUpperCase() + (extra || ''), fn);
+        b.style.setProperty('--cc', CLASSES[k].color); g.appendChild(b);
       });
-    } else footer.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()} — ${c.name.toUpperCase()}`, () => { VIEW_CLS = null; startRound(); }));
-    footer.appendChild(btn('btn-to-home', '🏠 MAIN MENU', renderHome));
+      footer.appendChild(g);
+    };
+    const order = ['motogp', 'moto2', 'moto3'];
+    const done = (k) => qualiDone(k, CS.currentRound) ? ' ✓' : '';
+    const ttl = document.createElement('div'); ttl.className = 'session-title';
+    ttl.innerHTML = `📍 <b>${c.name}</b> <small>${c.country}</small>`; footer.appendChild(ttl);
+    grp('⏱ Kualifikasi', order.map(k => [k, () => { VIEW_CLS = k; startQualiSession(k); }, done(k)]));
+    if (watch) grp('🏁 Balapan', order.map(k => [k, () => { VIEW_CLS = k; startRound(k); }]));
+    else {
+      const g = document.createElement('div'); g.className = 'session-group';
+      g.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()}`, () => { VIEW_CLS = null; startRound(); }));
+      footer.appendChild(g);
+    }
+    footer.appendChild(btn('btn-to-home', '🏠 MENU', renderHome));
   }
 }
 function btn(cls, html, fn) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.onclick = fn; return b; }
