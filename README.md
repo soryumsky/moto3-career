@@ -54,6 +54,8 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 - **Tawaran untuk Anda**: tim lebih kuat di kelas yang sama, atau tawaran **naik kelas**. Tawaran juga datang bila skill Anda tinggi meski hasil Anda kurang karena motor lemah. Anda bisa menerima atau menolak.
 - **Pensiun**: kapan saja di akhir musim (wajib di usia 40), lalu tampil ringkasan karier berisi gelar, kemenangan, podium, pole, dan rekap tiap musim.
 - Klasemen pembalap dan tim untuk ketiga kelas, riwayat karier, dan auto-save di browser.
+- **Grafik posisi per lap** di layar hasil balapan (tab 📈): garis tiap pembalap dari posisi start sampai finis, berwarna sesuai tim. Ketuk garis atau nama untuk menyorot pembalap; ✕ menandai crash.
+- **Musik & suara**: musik latar elektronik, dan saat balapan **suara motor** pembalap yang diikuti kamera: putaran mesin naik di lurus dengan perpindahan gigi, turun gigi dengan hentakan gas sebelum tikungan, dan suara rombongan motor di sekitarnya. Karakter mesin beda tiap kelas (Moto3 melengking, MotoGP berat dan bergemuruh). Ada juga efek lampu start, menyalip, crash, lap terakhir, finis, dan sorak penonton. Semua suara dibuat langsung oleh browser (Web Audio), tanpa file audio, jadi tetap jalan offline. Atur di halaman utama (🎵 Musik / 🔊 Efek suara) atau tombol 🔊 saat balapan. Di iPhone, matikan mode senyap (silent) agar suara terdengar.
 - **Profil pembalap**: klik nama pembalap mana pun (klasemen, hasil balapan, kualifikasi, riwayat juara) untuk melihat riwayat kariernya: total start, kemenangan, podium, pole, poin, gelar, dan rekap per musim (kelas, tim, posisi akhir, rating).
 
 ## Shortcut saat balapan
@@ -63,6 +65,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | 1 / 2 / 3 / 4 | Kecepatan 1x / 2x / 4x / 8x |
 | F | Ikuti pembalap (pemain/terakhir dipilih) / kamera penuh |
 | Q / W / E / R | Strategi Aman / Jaga Ban / Normal / Agresif |
+| M | Matikan / nyalakan semua suara |
 
 ## Struktur file
 | File | Isi |
@@ -70,6 +73,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | `data.js` | Tim, pembalap, kalender, dan bank nama rookie |
 | `script.js` | Mesin balapan: lintasan, simulasi, live timing |
 | `career.js` | Karier: kelas, klasemen, akhir musim, transfer, pensiun |
+| `audio.js` | Musik latar, suara motor, dan efek suara (Web Audio, tanpa file audio) |
 | `style.css`, `race.css` | Tampilan (termasuk tata letak HP landscape) |
 | `pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/` | Download/install ke layar utama, layar penuh, offline |
 
