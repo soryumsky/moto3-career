@@ -219,6 +219,20 @@ function playerRival() {
   return r;
 }
 
+// ─────────────────────────────────────────────────────────────
+//  KONTRAK MULTI-TAHUN: r.contract = tahun terakhir kontrak (inklusif)
+// ─────────────────────────────────────────────────────────────
+function ensureContract(r) {
+  if (r.contract == null) r.contract = CS.year + (r.isPlayer ? 1 : randInt(0, 1));
+  return r.contract;
+}
+const contractLeft = (r) => ensureContract(r) - CS.year + (CS.phase === 'season' ? 1 : 0);   // musim tersisa termasuk musim berjalan
+function contractText(r) {
+  if (r.sub) return 'kontrak sementara';
+  const left = contractLeft(r);
+  return left <= 0 ? 'kontrak habis' : `kontrak s/d ${ensureContract(r)}${left === 1 ? ' (musim terakhir)' : ''}`;
+}
+
 function standings(cls) { return [...C(cls).riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.podiums - a.podiums); }
 function teamsByRating(cls) { return [...C(cls).teams].sort((a, b) => b.rating - a.rating); }
 
@@ -788,6 +802,9 @@ function prepareSeasonEnd() {
   CS.history.push(me ? { year: CS.year, season: CS.season, cls: myCls, team: teamOf(me.teamId).name, pos: me._pos, pts: me.pts, wins: me.wins, podiums: me.podiums, poles: me.poles, dnf: me.dnf, age: ageOf(me), champs }
     : { year: CS.year, season: CS.season, champs });
 
+  allRiders().forEach(ensureContract);
+  const expiring = (r) => r.contract <= CS.year;
+  const sign = (r, years) => { r.contract = nextYear + years - 1; };
   const vac = { moto3: [], moto2: [], motogp: [] };
   const leave = (r, icon, text) => { vac[r._cls].push(r.teamId); archiveRider(r); removeRider(r); moved.add(r.id); N(r._cls, icon, text); };
 
@@ -803,14 +820,17 @@ function prepareSeasonEnd() {
 
   // ── 2. Kehilangan kursi (3 terbawah, 20%) ──
   CLASS_IDS.forEach(c => stand[c].slice(-3).forEach(r => {
-    if (r.isPlayer || r.protected || moved.has(r.id) || Math.random() > 0.2) return;
-    leave(r, '⬇️', `<b>${esc(r.name)}</b> kehilangan kursi di ${teamOf(r.teamId).name}.`);
+    if (r.isPlayer || r.protected || moved.has(r.id) || !expiring(r) || Math.random() > 0.3) return;
+    leave(r, '⬇️', `<b>${esc(r.name)}</b> tidak diperpanjang kontraknya oleh ${teamOf(r.teamId).name}.`);
   }));
   // MotoGP minimal 2 kursi kosong supaya bintang Moto2 bisa naik
   while (vac.motogp.length < 2) {
-    const cand = [...stand.motogp].reverse().find(r => !r.isPlayer && !r.protected && !moved.has(r.id) && C('motogp').riders.includes(r));
+    const ok = (r) => !r.isPlayer && !r.protected && !moved.has(r.id) && C('motogp').riders.includes(r);
+    const rev = [...stand.motogp].reverse();
+    const cand = rev.find(r => ok(r) && expiring(r)) || rev.find(ok);
     if (!cand) break;
-    leave(cand, '⬇️', `<b>${esc(cand.name)}</b> tidak diperpanjang kontraknya oleh ${teamOf(cand.teamId).name}.`);
+    leave(cand, '⬇️', expiring(cand) ? `<b>${esc(cand.name)}</b> tidak diperpanjang kontraknya oleh ${teamOf(cand.teamId).name}.`
+      : `<b>${esc(cand.name)}</b> diputus kontraknya lebih awal oleh ${teamOf(cand.teamId).name}.`);
   }
 
   // ── 2b. Talenta mendesak: pembalap kelas bawah yang skill-nya sudah setara kelas atas
@@ -821,7 +841,7 @@ function prepareSeasonEnd() {
     let made = 0;
     for (const pr of prospects(from, to)) {
       if (made >= 2 || vac[to].length >= prospects(from, to).length) break;
-      const weakest = C(to).riders.filter(r => !r.isPlayer && !r.protected && !moved.has(r.id))
+      const weakest = C(to).riders.filter(r => !r.isPlayer && !r.protected && !moved.has(r.id) && expiring(r))
         .sort((a, b) => valueOf(a) - valueOf(b))[0];
       if (!weakest || valueOf(weakest) >= valueOf(pr) - 2) break;
       leave(weakest, '⬇️', `<b>${esc(weakest.name)}</b> dilepas ${teamOf(weakest.teamId).name} — tim memilih talenta ${CLASSES[from].label} yang lebih menjanjikan.`);
@@ -834,22 +854,24 @@ function prepareSeasonEnd() {
   const promote = (from, to) => {
     vac[to].sort((a, b) => teamOf(b).rating - teamOf(a).rating);
     const floor = avgSkill(to) - 8;
-    const cands = C(from).riders.filter(r => !r.isPlayer && !moved.has(r.id) && (r._pos <= 10 || r.skill >= floor))
+    // kontrak habis, atau 3 besar (tim kelas atas membayar klausul pelepasan)
+    const cands = C(from).riders.filter(r => !r.isPlayer && !moved.has(r.id) && (r._pos <= 10 || r.skill >= floor) && (expiring(r) || r._pos <= 3))
       .sort((a, b) => valueOf(b) - valueOf(a));
     while (vac[to].length && cands.length) {
       const r = cands.shift(), teamId = vac[to].shift(), old = r.teamId;
       const why = r._pos <= 3 ? `P${r._pos} ${CLASSES[from].label}` : `rating ${r.skill}, P${r._pos} ${CLASSES[from].label}`;
-      moveRider(r, to, teamId); moved.add(r.id); vac[from].push(old);
+      const buyout = !expiring(r);
+      moveRider(r, to, teamId); moved.add(r.id); vac[from].push(old); sign(r, 2);
       r.skill = clamp(r.skill - 3, 60, 97); // adaptasi motor baru
-      N(to, '⬆️', `<b>${esc(r.name)}</b> (${why}) naik kelas ke <b>${CLASSES[to].label}</b> bersama ${teamOf(teamId).name}.`);
+      N(to, '⬆️', `<b>${esc(r.name)}</b> (${why}) naik kelas ke <b>${CLASSES[to].label}</b> bersama ${teamOf(teamId).name} — kontrak 2 tahun${buyout ? ', lewat klausul pelepasan' : ''}.`);
     }
   };
   promote('moto2', 'motogp');
   promote('moto3', 'moto2');
   // sisa kursi Moto2 → rookie dari Moto2 European/JuniorGP
-  vac.moto2.forEach(tid => { const r = makeRookie('moto2', tid, 18, 20, 74, 79); moved.add(r.id); N('moto2', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${r.nat}, ${nextAge(r)} th) dari Moto2 European Championship bergabung dengan ${teamOf(tid).name}.`); });
+  vac.moto2.forEach(tid => { const r = makeRookie('moto2', tid, 18, 20, 74, 79); moved.add(r.id); sign(r, 2); N('moto2', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${r.nat}, ${nextAge(r)} th) dari Moto2 European Championship bergabung dengan ${teamOf(tid).name}.`); });
   vac.moto2 = [];
-  vac.moto3.forEach(tid => { const r = makeRookie('moto3', tid, 15, 17, 69, 77); moved.add(r.id); N('moto3', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${r.nat}, ${nextAge(r)} th) dari JuniorGP bergabung dengan ${teamOf(tid).name}.`); });
+  vac.moto3.forEach(tid => { const r = makeRookie('moto3', tid, 15, 17, 69, 77); moved.add(r.id); sign(r, 2); N('moto3', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${r.nat}, ${nextAge(r)} th) dari JuniorGP bergabung dengan ${teamOf(tid).name}.`); });
   vac.moto3 = [];
 
   // ── 4. Bursa transfer dalam kelas: tim kuat memburu pembalap ber-nilai tinggi ──
@@ -861,14 +883,22 @@ function prepareSeasonEnd() {
       const mine = C(c).riders.filter(x => x.teamId === t.id);
       const out = mine.filter(x => !x.isPlayer && !x.protected && !moved.has(x.id)).sort((a, b) => valueOf(a) - valueOf(b))[0];
       if (!out) return;
-      const target = C(c).riders.filter(x => !x.isPlayer && !moved.has(x.id) && rank(x.teamId) > rank(t.id) && valueOf(x) >= valueOf(out) + 3)
+      const target = C(c).riders.filter(x => !x.isPlayer && !moved.has(x.id) && expiring(x) && rank(x.teamId) > rank(t.id) && valueOf(x) >= valueOf(out) + 3)
         .sort((a, b) => valueOf(b) - valueOf(a))[0];
       if (!target || Math.random() > 0.8) return;
       const from = target.teamId; target.teamId = out.teamId; out.teamId = from; moved.add(target.id); moved.add(out.id);
+      sign(target, randInt(2, 3)); sign(out, randInt(1, 2));
       const reason = target._pos <= 5 ? `P${target._pos} musim ini` : `rating ${target.skill}${nextAge(target) <= 22 ? `, usia ${nextAge(target)}` : ''}`;
-      N(c, '🔁', `<b>${t.name}</b> merekrut <b>${esc(target.name)}</b> (${reason}); <b>${esc(out.name)}</b> pindah ke ${teamOf(from).name}.`);
+      N(c, '🔁', `<b>${t.name}</b> merekrut <b>${esc(target.name)}</b> (${reason}, kontrak s/d ${target.contract}); <b>${esc(out.name)}</b> pindah ke ${teamOf(from).name}.`);
     });
   });
+  // ── 4b. Perpanjangan kontrak untuk yang bertahan ──
+  CLASS_IDS.forEach(c => C(c).riders.forEach(r => {
+    if (r.isPlayer || moved.has(r.id) || !expiring(r)) return;
+    const yrs = r._pos <= 5 && nextAge(r) <= 30 ? randInt(2, 3) : randInt(1, 2);
+    sign(r, yrs);
+    if (r._pos <= 3) N(c, '✍️', `<b>${esc(r.name)}</b> memperpanjang kontrak dengan ${teamOf(r.teamId).name} hingga ${r.contract}.`);
+  }));
 
   // ── 5. Tawaran untuk pemain (mode karier) — juga berdasarkan nilai pasar ──
   const offers = [];
@@ -876,7 +906,9 @@ function prepareSeasonEnd() {
     const myTr = teamsByRating(myCls), myRank = myTr.findIndex(t => t.id === me.teamId);
     const nxt = CLASSES[myCls].next, myAge = nextAge(me), myVal = valueOf(me);
     const seatIn = (cls, teamId) => C(cls).riders.filter(x => x.teamId === teamId && !x.isPlayer && !x.protected).sort((a, b) => valueOf(a) - valueOf(b))[0];
-    if (nxt) {
+    const free = expiring(me), buyoutOk = me._pos <= 3;
+    const yrs = () => me._pos <= 3 ? randInt(2, 3) : randInt(1, 2);
+    if (nxt && (free || buyoutOk)) {
       const byPos = myCls === 'moto3'
         ? (me._pos <= 3 ? 0.95 : me._pos <= 6 ? 0.65 : me._pos <= 10 ? 0.35 : (myAge >= 20 && me._pos <= 15 ? 0.2 : 0))
         : (me._pos <= 3 ? 0.9 : me._pos <= 6 ? 0.55 : me._pos <= 10 ? 0.2 : 0);
@@ -887,15 +919,17 @@ function prepareSeasonEnd() {
         const strong = me._pos === 1 || gap >= 2;
         const pool = strong ? tr.slice(0, Math.ceil(tr.length * 0.6)) : tr.slice(Math.floor(tr.length / 2));
         shuffle(pool).slice(0, (me._pos <= 3 || gap >= 2) && Math.random() < 0.5 ? 2 : 1).forEach(t => {
-          const seat = seatIn(nxt, t.id); if (seat) offers.push({ cls: nxt, teamId: t.id, replaceId: seat.id, status: 'open', promo: true });
+          const seat = seatIn(nxt, t.id); if (seat) offers.push({ cls: nxt, teamId: t.id, replaceId: seat.id, status: 'open', promo: true, years: 2, buyout: !free });
         });
       }
     }
     // tim lebih kuat di kelas yang sama tertarik bila nilai Anda di atas pembalap terlemah mereka
     const interested = myTr.filter((t, i) => i < myRank).filter(t => { const st = seatIn(myCls, t.id); return st && valueOf(st) < myVal - 1; });
-    const nSame = !interested.length ? 0 : Math.random() < 0.85 ? (interested.length > 1 && (me._pos <= 3 || Math.random() < 0.3) ? 2 : 1) : 0;
+    const nSame = !interested.length || !free ? 0 : Math.random() < 0.85 ? (interested.length > 1 && (me._pos <= 3 || Math.random() < 0.3) ? 2 : 1) : 0;
     interested.sort((a, b) => b.rating - a.rating + (Math.random() - 0.5) * 8).slice(0, nSame)
-      .forEach(t => offers.push({ cls: myCls, teamId: t.id, replaceId: seatIn(myCls, t.id).id, status: 'open', promo: false }));
+      .forEach(t => offers.push({ cls: myCls, teamId: t.id, replaceId: seatIn(myCls, t.id).id, status: 'open', promo: false, years: yrs() }));
+    // tim sendiri menawarkan perpanjangan bila kontrak habis
+    if (free) offers.push({ cls: myCls, teamId: me.teamId, status: 'open', renew: true, years: me._pos <= 10 ? 2 : 1 });
   }
 
   // ── 6. Perkembangan skill (usia) & rating tim ──
@@ -925,14 +959,13 @@ function prepareSeasonEnd() {
       t.rating = clamp(t.rating + randInt(-2, 2) + (t.pts === maxPts ? 1 : 0) + Math.round((base - t.rating) * 0.2), 68, 96);
     });
   });
-  allRiders().forEach(r => { delete r._pos; delete r._cls; });
-
   CS.news = news; CS.offers = offers;
   CS.myProgress = me ? { old: oldSkill, now: me.skill, age: nextAge(me) } : null;
   if (me) {   // poin latihan musim dingin: makin bagus hasilnya, makin banyak
     const gain = 2 + (me._pos <= 10 ? 1 : 0) + (me._pos <= 3 ? 1 : 0) + (me.wins > 0 ? 1 : 0);
     CS.trainPts = (CS.trainPts || 0) + gain; CS.myProgress.train = gain;
   }
+  allRiders().forEach(r => { delete r._pos; delete r._cls; });
   // pembalap yang paling berkembang (ditampilkan di layar transfer)
   CS.risers = allRiders().filter(r => before.has(r.id) && !r.isPlayer).map(r => ({ id: r.id, d: r.skill - before.get(r.id) }))
     .sort((a, b) => b.d - a.d).slice(0, 6);
@@ -957,9 +990,24 @@ function renderTransferScreen() {
   document.getElementById('transfer-sub').textContent = `Menuju musim ${CS.year + 1} · usia Anda ${age} tahun`;
 
   const ol = document.getElementById('offers-list'); ol.innerHTML = '';
-  if (!CS.offers.length) ol.innerHTML = `<div class="offer-card empty">Belum ada tawaran tahun ini. Anda tetap di <b>${CLASSES[myCls].label} · ${myTeam.name}</b>.<br><small>${CLASSES[myCls].next ? `Finis di 6 besar untuk menarik tim ${CLASSES[CLASSES[myCls].next].label}, atau jauh di atas level tim Anda untuk tim yang lebih kuat.` : 'Finis jauh di atas level tim Anda untuk menarik tim yang lebih kuat.'}</small></div>`;
+  if (!CS.offers.length) ol.innerHTML = `<div class="offer-card empty">Belum ada tawaran tahun ini. Anda tetap di <b>${CLASSES[myCls].label} · ${myTeam.name}</b> (kontrak s/d ${ensureContract(me)}).<br><small>${CLASSES[myCls].next ? `Finis di 6 besar untuk menarik tim ${CLASSES[CLASSES[myCls].next].label}, atau jauh di atas level tim Anda untuk tim yang lebih kuat.` : 'Finis jauh di atas level tim Anda untuk menarik tim yang lebih kuat.'}</small></div>`;
   CS.offers.forEach((o, i) => {
     const t = teamOf(o.teamId), seat = riderOf(o.replaceId);
+    const yrsTxt = o.years ? `📝 Kontrak <b>${o.years} tahun</b> (s/d ${CS.year + o.years})${o.buyout ? ' · tim membayar klausul pelepasan Anda' : ''}` : '';
+    if (o.renew) {
+      const card = document.createElement('div');
+      card.className = 'offer-card ' + o.status; card.style.setProperty('--tc', t.color);
+      card.innerHTML = `<div class="offer-head"><span class="offer-dot" style="background:${t.color}"></span><b>${t.name}</b>
+          <span class="cls-pill" style="--cc:${CLASSES[o.cls].color}">✍️ PERPANJANG</span></div>
+        <div class="offer-body">Tim Anda saat ini menawarkan perpanjangan kontrak.<br>${yrsTxt}<br><small>Bila tidak ada tawaran yang diterima, Anda otomatis bertahan 1 musim.</small></div>
+        <div class="offer-actions">${o.status === 'open' ? '<button class="btn-accept">✔ TERIMA</button><button class="btn-reject">✕ TOLAK</button>'
+          : o.status === 'accepted' ? '<span class="pos-gain">✔ Kontrak diperpanjang!</span>' : o.status === 'void' ? '<span class="pos-same">Gugur (Anda menerima tawaran lain)</span>' : '<span class="pos-loss">✕ Ditolak</span>'}</div>`;
+      if (o.status === 'open') {
+        card.querySelector('.btn-accept').onclick = () => acceptOffer(i);
+        card.querySelector('.btn-reject').onclick = () => { o.status = 'rejected'; saveGame(); renderTransferScreen(); };
+      }
+      ol.appendChild(card); return;
+    }
     const card = document.createElement('div');
     card.className = 'offer-card ' + o.status + (o.promo ? ' promo' : '');
     card.style.setProperty('--tc', t.color);
@@ -969,6 +1017,7 @@ function renderTransferScreen() {
       <div class="offer-body">
         Rating tim <b>${t.rating}</b> <span class="vs">vs</span> tim Anda <b>${myTeam.rating}</b>${o.promo ? ` <small>(kelas lebih tinggi)</small>` : ' ' + deltaHtml(t.rating - myTeam.rating)}<br>
         ${seat ? `Menggantikan <b>${esc(seat.name)}</b> (${seat.pts} pts) — ${o.promo ? 'dia akan kehilangan kursinya.' : `dia pindah ke ${myTeam.name}.`}` : ''}
+        ${yrsTxt ? '<br>' + yrsTxt : ''}
         ${o.promo ? '<br><small>⚠️ Motor lebih kencang & lawan lebih berat: rating Anda turun 2 saat adaptasi.</small>' : ''}
       </div>
       <div class="offer-actions">${o.status === 'open' ? `<button class="btn-accept">✔ TERIMA</button><button class="btn-reject">✕ TOLAK</button>`
@@ -987,6 +1036,7 @@ function renderTransferScreen() {
     <div class="offer-card"><div class="offer-body">
       ⭐ <b>${esc(me.name)}</b> #${me.number} · ${age} tahun · <b>${CLASSES[myCls].label}</b> · ${myTeam.name}<br>
       Rating pembalap: <b>${p.old}</b> → <b>${me.skill}</b> ${deltaHtml(me.skill - p.old)}${retireHint}
+      <br>📝 Kontrak: <b>${me.contract >= CS.year + 1 ? `s/d ${me.contract}` : 'habis'}</b> <small>— tim lain hanya bisa merekrut Anda saat kontrak habis (kecuali promosi kelas untuk pembalap 3 besar).</small>
       ${p.train ? `<br>🏋️ +${p.train} poin latihan · total <b>${CS.trainPts || 0}</b> belum dipakai <button class="btn-train-open" onclick="openTraining()">LATIHAN</button>` : ''}
     </div></div>`;
 
@@ -1030,26 +1080,32 @@ function acceptOffer(i) {
   const o = CS.offers[i];
   const me = playerRider(), oldCls = playerCls(), oldTeam = me.teamId;
   const seat = riderOf(o.replaceId);
-  if (o.promo) {
+  if (o.years) me.contract = CS.year + o.years;
+  if (o.renew) {
+    CS.news.unshift({ cls: o.cls, icon: '✍️', text: `<b>${esc(me.name)}</b> memperpanjang kontrak dengan ${teamOf(o.teamId).name} hingga ${me.contract}.` });
+  } else if (o.promo) {
     if (seat) { archiveRider(seat); removeRider(seat); CS.news.unshift({ cls: o.cls, icon: '⬇️', text: `<b>${esc(seat.name)}</b> kehilangan kursi di ${teamOf(o.teamId).name} untuk memberi tempat bagi Anda.` }); }
     moveRider(me, o.cls, o.teamId);
     me.skill = clamp(me.skill - 2, 60, 97);
     const rk = oldCls === 'moto3' ? makeRookie('moto3', oldTeam, 15, 17, 69, 77) : makeRookie(oldCls, oldTeam, 18, 20, 74, 79);
+    rk.contract = CS.year + 2;
     CS.news.unshift({ cls: oldCls, icon: '🆕', text: `Rookie <b>${esc(rk.name)}</b> (#${rk.number}) mengisi kursi yang Anda tinggalkan di ${teamOf(oldTeam).name}.` });
     CS.news.unshift({ cls: o.cls, icon: '⭐', text: `<b>${esc(me.name)}</b> resmi <b>naik ke ${CLASSES[o.cls].label}</b> bersama ${teamOf(o.teamId).name}!` });
   } else {
-    me.teamId = o.teamId; if (seat) seat.teamId = oldTeam;
+    me.teamId = o.teamId; if (seat) { seat.teamId = oldTeam; seat.contract = CS.year + 1; }
     CS.news.unshift({ cls: o.cls, icon: '⭐', text: `<b>${esc(me.name)}</b> bergabung dengan <b>${teamOf(o.teamId).name}</b>!${seat ? ` ${esc(seat.name)} pindah ke ${teamOf(oldTeam).name}.` : ''}` });
   }
   o.status = 'accepted';
   CS.offers.forEach((x, j) => { if (j !== i && x.status === 'open') x.status = 'void'; });
   saveGame();
-  showToast(`✔ Kontrak baru: ${CLASSES[o.cls].label} · ${teamOf(o.teamId).name}`);
+  showToast(`✔ Kontrak ${o.years || ''} tahun: ${CLASSES[o.cls].label} · ${teamOf(o.teamId).name}`);
   renderTransferScreen();
 }
 
 function startNewSeason() {
   CS.offers.forEach(o => { if (o.status === 'open') o.status = 'rejected'; });
+  const me = playerRider();
+  if (me && ensureContract(me) <= CS.year) me.contract = CS.year + 1;   // tanpa kesepakatan baru: bertahan 1 musim
   CS.season++; CS.year++;
   CS.currentRound = 0;
   CLASS_IDS.forEach(c => {
@@ -1138,7 +1194,7 @@ function showRiderCard(id) {
     <div class="rc-head" style="--tc:${t.color}">
       <div class="podium-token rc-num" style="background:${t.color};color:${textOn(t.color)}">${r.number}</div>
       <div><div class="rc-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small>${esc(r.nat)}</small></div>
-        <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill}${r.injury > 0 ? ` · <span class="inj-tag">🚑 cedera, absen ${injuryLabel(r.injury)} lagi</span>` : ''}${r.sub ? ' · <span class="sub-tag">pembalap pengganti</span>' : ''}</div></div>
+        <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill} · ${contractText(r)}${r.injury > 0 ? ` · <span class="inj-tag">🚑 cedera, absen ${injuryLabel(r.injury)} lagi</span>` : ''}${r.sub ? ' · <span class="sub-tag">pembalap pengganti</span>' : ''}</div></div>
     </div>
     ${titles.length ? `<div class="rc-titles">🏆 Juara Dunia: ${titles.join(' · ')}</div>` : ''}
     <div class="rc-attrs">${ATTRS.map(([k, label, icon]) => { const v = attrVal(r, k), o = ensureAttrs(r)[k];
