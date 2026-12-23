@@ -76,7 +76,7 @@ function renderRecords() {
     const H = (CS.alumni || []).filter(a => a.career.titles.length || a.career.wins >= 10)
       .sort((a, b) => b.career.titles.length - a.career.titles.length || b.career.wins - a.career.wins);
     body = H.length ? `<div class="hof-list">${H.map(a => `<div class="hof-card ${a.isPlayer ? 'rec-me' : ''}">
-        <div class="hof-name">🏛️ ${a.isPlayer ? '★ ' : ''}${esc(a.name)} <small>${esc(a.nat)}</small></div>
+        <div class="hof-name">🏛️ ${a.isPlayer ? '★ ' : ''}${esc(a.name)} <small>${natHtml(a.nat)}</small></div>
         <div class="hof-sub">${a.from}–${a.to} · ${a.seasons} musim · pensiun usia ${a.retiredAge} · kelas tertinggi ${CLASSES[a.best].label}</div>
         <div class="hof-stats">🏆 ${a.career.titles.length} gelar${a.career.titles.length ? ` (${a.career.titles.map(t => `${CLASSES[t.cls].label} ${t.year}`).join(', ')})` : ''} · 🥇 ${a.career.wins} menang · 🍾 ${a.career.podiums} podium · ⏱ ${a.career.poles} pole · 🏁 ${a.career.starts} start</div>
       </div>`).join('')}</div>`

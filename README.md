@@ -49,6 +49,8 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 - **Kontrak multi-tahun**: tim hanya bisa merekrut pembalap yang kontraknya habis, kecuali promosi kelas lewat klausul pelepasan untuk pembalap 3 besar. Tawaran untuk Anda mencantumkan lama kontrak, dan tim Anda menawarkan perpanjangan.
 - **🏛️ Rekor & Hall of Fame**: rekor lap balapan & kualifikasi per sirkuit dan kelas, statistik sepanjang masa (gelar, kemenangan, podium, pole, poin, start), dan Hall of Fame bagi pembalap pensiun dengan gelar atau ≥ 10 kemenangan.
 - **🎯 Target tim & 🏅 pencapaian** (khusus mode karier): 3 target tiap musim (tiap target tercapai = +1 poin latihan) dan 21 pencapaian, seperti hattrick, comeback, raja hujan, dan triple crown.
+- **Pit lane & garasi tim**: jalur pit tampil di sebelah lurus start/finis, lengkap dengan garasi berwarna tiap tim. Di kualifikasi pembalap menunggu di garasi timnya, keluar lewat pit lane, lalu kembali ke garasi setelah lap cepatnya. Saat flag-to-flag di balapan, pembalap masuk pit lane menuju garasi timnya untuk ganti motor.
+- **Bendera negara**: bendera kecil tampil di samping kode negara pembalap (klasemen, hasil, profil). Di mode karier, negara dipilih dari daftar bendera.
 - **🎬 Replay momen penting**: start, crash, pergantian pimpinan, duel podium, hujan turun, dan kemenangan bisa diputar ulang dalam gerak lambat dari layar hasil.
 - Live timing yang bergerak sesuai posisi, komentar live, dan **ikuti pembalap**: pilih pembalap mana pun di menu 🎯 atau ketuk namanya di live timing. Kamera mengikuti pembalap itu, dan panel bawah menampilkan posisi, lawan di depan/belakang, strategi, dan kondisi bannya.
 - **Umur & perkembangan**: skill naik di usia muda, stabil di usia puncak, dan menurun setelah 31 tahun.
@@ -86,6 +88,8 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | `audio.js` | Musik latar, suara motor, suara hujan, dan efek suara (Web Audio, tanpa file audio) |
 | `quali.js` | Sesi kualifikasi yang bisa ditonton |
 | `weather.js` | Cuaca, trek basah, dan pit flag-to-flag |
+| `pitlane.js` | Pit lane, garasi tim, dan gerak pembalap di pit |
+| `flags.js` | Bendera negara & pemilih negara |
 | `records.js` | Rekor lap, statistik sepanjang masa, dan Hall of Fame |
 | `goals.js` | Target tim & pencapaian (mode karier) |
 | `replay.js` | Rekaman balapan & replay momen penting |

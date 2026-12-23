@@ -478,7 +478,7 @@ function buildSetupUI() {
     const rows = riders.map(([name, number, nat, skill, , birth]) => `
       <div class="gp-rider">
         <span class="gp-num" style="background:${team.color};color:${textOn(team.color)}">${number}</span>
-        <span class="gp-name">${esc(name)} <small>${nat} · ${START_YEAR - birth} th</small></span>
+        <span class="gp-name">${esc(name)} <small>${natHtml(nat)} · ${START_YEAR - birth} th</small></span>
         <span class="gp-skill">${skill}</span>
       </div>`).join('');
     const meRow = !watch && team.id === PLAYER_TEAM ? `
@@ -643,7 +643,7 @@ function renderChampionshipScreen() {
     row.innerHTML = `
       <div class="driver-row-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
       <div class="res-num sm" style="background:${team.color};color:${textOn(team.color)}">${r.number}</div>
-      <div class="drv-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small class="nat">${esc(r.nat)}</small>${r.injury > 0 ? ` <span class="inj-tag" title="Cedera, absen ${injuryLabel(r.injury)} lagi">🚑 ${r.injury}</span>` : ''}${r.sub ? ` <span class="sub-tag" title="Pembalap pengganti">${r.subActive ? 'PENGGANTI' : 'eks-pengganti'}</span>` : ''}${r.career.titles.length ? ` <small class="nat">🏆×${r.career.titles.length}</small>` : ''}<small>${team.name}</small></div>
+      <div class="drv-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small class="nat">${natHtml(r.nat)}</small>${r.injury > 0 ? ` <span class="inj-tag" title="Cedera, absen ${injuryLabel(r.injury)} lagi">🚑 ${r.injury}</span>` : ''}${r.sub ? ` <span class="sub-tag" title="Pembalap pengganti">${r.subActive ? 'PENGGANTI' : 'eks-pengganti'}</span>` : ''}${r.career.titles.length ? ` <small class="nat">🏆×${r.career.titles.length}</small>` : ''}<small>${team.name}</small></div>
       <div class="driver-stat">${ageOf(r)}</div>
       <div class="driver-stat">${r.skill}</div>
       <div class="driver-stat gold">${r.wins}</div>
@@ -874,9 +874,9 @@ function prepareSeasonEnd() {
   promote('moto2', 'motogp');
   promote('moto3', 'moto2');
   // sisa kursi Moto2 → rookie dari Moto2 European/JuniorGP
-  vac.moto2.forEach(tid => { const r = makeRookie('moto2', tid, 18, 20, 74, 79); moved.add(r.id); sign(r, 2); N('moto2', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${r.nat}, ${nextAge(r)} th) dari Moto2 European Championship bergabung dengan ${teamOf(tid).name}.`); });
+  vac.moto2.forEach(tid => { const r = makeRookie('moto2', tid, 18, 20, 74, 79); moved.add(r.id); sign(r, 2); N('moto2', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${natHtml(r.nat)}, ${nextAge(r)} th) dari Moto2 European Championship bergabung dengan ${teamOf(tid).name}.`); });
   vac.moto2 = [];
-  vac.moto3.forEach(tid => { const r = makeRookie('moto3', tid, 15, 17, 69, 77); moved.add(r.id); sign(r, 2); N('moto3', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${r.nat}, ${nextAge(r)} th) dari JuniorGP bergabung dengan ${teamOf(tid).name}.`); });
+  vac.moto3.forEach(tid => { const r = makeRookie('moto3', tid, 15, 17, 69, 77); moved.add(r.id); sign(r, 2); N('moto3', '🆕', `Rookie <b>${esc(r.name)}</b> (#${r.number}, ${natHtml(r.nat)}, ${nextAge(r)} th) dari JuniorGP bergabung dengan ${teamOf(tid).name}.`); });
   vac.moto3 = [];
 
   // ── 4. Bursa transfer dalam kelas: tim kuat memburu pembalap ber-nilai tinggi ──
@@ -1160,7 +1160,7 @@ function renderCareerSummary() {
       <div class="cs-num" style="background:${team.color};color:${textOn(team.color)}">${me.number}</div>
       <div>
         <div class="cs-name">${esc(me.name)}</div>
-        <div class="cs-sub">${esc(me.nat)} · ${first ? first.year : CS.year}–${last ? last.year : CS.year} · ${H.length} musim · pensiun di usia ${CS.year - me.birth}</div>
+        <div class="cs-sub">${natHtml(me.nat)} · ${first ? first.year : CS.year}–${last ? last.year : CS.year} · ${H.length} musim · pensiun di usia ${CS.year - me.birth}</div>
         <div class="cs-verdict">${verdict}</div>
       </div>
     </div>
@@ -1200,7 +1200,7 @@ function showRiderCard(id) {
   box.querySelector('.rc-body').innerHTML = `
     <div class="rc-head" style="--tc:${t.color}">
       <div class="podium-token rc-num" style="background:${t.color};color:${textOn(t.color)}">${r.number}</div>
-      <div><div class="rc-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small>${esc(r.nat)}</small></div>
+      <div><div class="rc-name">${r.isPlayer ? '★ ' : ''}${esc(r.name)} <small>${natHtml(r.nat)}</small></div>
         <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill} · ${contractText(r)}${r.injury > 0 ? ` · <span class="inj-tag">🚑 cedera, absen ${injuryLabel(r.injury)} lagi</span>` : ''}${r.sub ? ' · <span class="sub-tag">pembalap pengganti</span>' : ''}</div></div>
     </div>
     ${titles.length ? `<div class="rc-titles">🏆 Juara Dunia: ${titles.join(' · ')}</div>` : ''}
