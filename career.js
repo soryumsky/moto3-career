@@ -104,7 +104,7 @@ function playerSetup() { return SETUPS[CS.setup] ? CS.setup : 'balanced'; }
 function racePerf(r, round, { setup = null, wet = 0 } = {}) {
   const a = ensureAttrs(r), P = circuitProfile(round);
   const s = setup || (r.isPlayer ? playerSetup() : aiSetup(P));
-  return perfOf(r) + (a.brake * P.brake + a.corner * (1 - P.brake)) * 0.35 + setupBonus(s, P) + wet * a.wet * 0.6;
+  return perfOf(r) + (a.brake * P.brake + a.corner * (1 - P.brake)) * 0.35 + setupBonus(s, P) + wet * a.wet;
 }
 function standings(cls) { return [...C(cls).riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.podiums - a.podiums); }
 function teamsByRating(cls) { return [...C(cls).teams].sort((a, b) => b.rating - a.rating); }
@@ -414,7 +414,8 @@ function qualiStore() {
 function qualiDone(cls, round) { const d = qualiStore()[round]; return !!(d && d[cls]); }
 function simQuali(cls, round) {
   const lapReal = CIRCUITS[round].realLap * CLASSES[cls].lapFactor;
-  return C(cls).riders.map(r => ({ id: r.id, time: lapReal * (1 + (95 - racePerf(r, round)) * PERF_K + gauss() * 0.0028) }))
+  const w = qualiWet(round);
+  return C(cls).riders.map(r => ({ id: r.id, time: lapReal * (1 + (95 - racePerf(r, round, { wet: w })) * PERF_K + gauss() * 0.0028 * (1 + w)) * (1 + 0.085 * w) }))
     .sort((a, b) => a.time - b.time);
 }
 function setQuali(cls, round, list, watched) {
@@ -436,12 +437,14 @@ function quickRace(cls, round) {
   const riders = C(cls).riders;
   const quali = qualiFor(cls, round).list;
   const gridOf = {}; quali.forEach((q, i) => { gridOf[q.id] = i + 1; });
+  const W = raceWeather(cls, round), aw = avgWet(W), mixed = W.type === 'rain' || W.type === 'drying';
   const res = riders.map(r => {
     const a = ensureAttrs(r);
-    const perf = racePerf(r, round) + a.overtake * 0.08 + a.tyre * 0.1 * (CIRCUITS[round].wear || 1), form = gauss() * 2.0;
-    let t = lapsFor(cls, round) * (1 + (95 - perf - form) * PERF_K) + gauss() * 0.002 + gridOf[r.id] * 0.0006;
+    const perf = racePerf(r, round, { wet: aw }) + a.overtake * 0.08 + a.tyre * 0.1 * (CIRCUITS[round].wear || 1), form = gauss() * 2.0 * (1 + aw * 0.5);
+    let t = lapsFor(cls, round) * (1 + (95 - perf - form) * PERF_K) * (1 + 0.085 * aw) + gauss() * 0.002 + gridOf[r.id] * 0.0006;
+    if (mixed) t += Math.abs(gauss()) * 0.012;          // untung-rugi waktu masuk pit
     if (Math.random() < clamp(0.35 * (1 + (85 - r.skill) / 30), 0.1, 0.7)) t += rand(0.015, 0.04);
-    const crash = Math.random() < clamp(0.04 * (1 + (85 - r.skill) / 25), 0.015, 0.09);
+    const crash = Math.random() < clamp(0.04 * (1 + (85 - r.skill) / 25), 0.015, 0.09) * (1 + 1.3 * aw - a.wet * 0.05 * aw) + (mixed ? 0.02 : 0);
     return { id: r.id, t, crash };
   });
   const fin = res.filter(x => !x.crash).sort((a, b) => a.t - b.t);
@@ -559,12 +562,15 @@ function renderChampionshipScreen() {
     const order = ['motogp', 'moto2', 'moto3'];
     const done = (k) => qualiDone(k, CS.currentRound) ? ' ✓' : '';
     const ttl = document.createElement('div'); ttl.className = 'session-title';
+    const rnd = CS.currentRound, wxi = (k) => ' ' + WEATHER_TXT[raceWeather(k, rnd).type][0];
     ttl.innerHTML = `📍 <b>${c.name}</b> <small>${c.country}</small>`; footer.appendChild(ttl);
-    grp('⏱ Kualifikasi', order.map(k => [k, () => { VIEW_CLS = k; startQualiSession(k); }, done(k)]));
-    if (watch) grp('🏁 Balapan', order.map(k => [k, () => { VIEW_CLS = k; startRound(k); }]));
+    grp(`⏱ Kualifikasi ${qualiWet(rnd) ? '🌧️' : '☀️'}`, order.map(k => [k, () => { VIEW_CLS = k; startQualiSession(k); }, done(k)]));
+    if (watch) grp('🏁 Balapan', order.map(k => [k, () => { VIEW_CLS = k; startRound(k); }, wxi(k)]));
     else {
       const g = document.createElement('div'); g.className = 'session-group';
-      g.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()}`, () => { VIEW_CLS = null; startRound(); }));
+      const W = raceWeather(myCls, rnd);
+      g.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()} ${WEATHER_TXT[W.type][0]}`, () => { VIEW_CLS = null; startRound(); }));
+      g.title = 'Prakiraan: ' + WEATHER_TXT[W.type][1];
       footer.appendChild(g);
       footer.appendChild(btn('btn-to-home btn-train' + (CS.trainPts ? ' has-pts' : ''), `🏋️ LATIHAN${CS.trainPts ? ` (${CS.trainPts})` : ''}`, openTraining));
     }

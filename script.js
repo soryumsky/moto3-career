@@ -243,6 +243,7 @@ function startRound(cls) {
   buildTrackSVG(round);
   buildTower();
   buildStrategyBar();
+  weatherInit();
   renderFrame(true);
   updateTower(); updateMeCard();
   document.getElementById('race-clock').textContent = '0:00.0';
@@ -447,8 +448,10 @@ function updateTower() {
     else chg.innerHTML = delta > 0 ? `<span class="pos-gain">▲${delta}</span>` : delta < 0 ? `<span class="pos-loss">▼${-delta}</span>` : '<span class="pos-same">–</span>';
     // ikon strategi (Normal tidak ditampilkan) + peringatan ban
     const st = row.querySelector('.tw-strat');
-    const icon = !RS.started || rr.crashed || rr.finished ? '' : (rr.tyre < TYRE_LOW ? '⚠️' : rr.strat !== 'normal' ? STRATEGIES[rr.strat].icon : '');
-    if (st.textContent !== icon) { st.textContent = icon; st.title = icon ? (rr.tyre < TYRE_LOW ? `Ban ${Math.round(rr.tyre)}%` : STRATEGIES[rr.strat].label) : ''; }
+    const mixed = RS.W && (RS.W.type === 'rain' || RS.W.type === 'drying');
+    const icon = !RS.started || rr.crashed || rr.finished ? '' : rr.inPit > 0 ? '🔧' : rr.tyre < TYRE_LOW ? '⚠️'
+      : mixed && rr.tyreType === 'rain' ? '🌧️' : rr.strat !== 'normal' ? STRATEGIES[rr.strat].icon : '';
+    if (st.textContent !== icon) { st.textContent = icon; st.title = icon === '🔧' ? 'Di pit lane' : icon === '🌧️' ? 'Motor ban hujan' : icon ? (rr.tyre < TYRE_LOW ? `Ban ${Math.round(rr.tyre)}%` : STRATEGIES[rr.strat].label) : ''; }
     row.classList.toggle('tw-out', rr.crashed);
     row.classList.toggle('tw-fin', rr.finished);
     if (rr.flash > 0) { row.classList.add(rr.flashUp ? 'flash-up' : 'flash-down'); }
@@ -595,8 +598,9 @@ function simStep(dt, verbose) {
   RS.t += dt;
   const T = RS.t;
   const raceDur = RS.laps * SIM_LAP;
-  // urutan berdasarkan jarak (untuk blocking & slipstream)
-  const active = RS.riders.filter(r => !r.crashed && !r.finished).sort((a, b) => b.d - a.d);
+  weatherStep(dt, verbose);
+  // urutan berdasarkan jarak (untuk blocking & slipstream); pembalap di pit lane tidak ikut
+  const active = RS.riders.filter(r => !r.crashed && !r.finished && !(r.inPit > 0)).sort((a, b) => b.d - a.d);
 
   for (let i = 0; i < active.length; i++) {
     const r = active[i];
@@ -605,7 +609,8 @@ function simStep(dt, verbose) {
     let v = r.baseV * (1 + r.noise);
     if (!r.isPlayer && T >= r.nextDecide) aiDecide(r, i > 0 ? active[i - 1] : null, active[i + 1] || null, T, verbose);
     const S = stratOf(r);
-    v *= 1 + (S.pace - tyrePenalty(r)) * PERF_K;
+    v *= (1 + (S.pace - tyrePenalty(r)) * PERF_K) * gripFactor(r);
+    const risk = wetRisk(r);
 
     // start: reaksi + akselerasi
     if (T < r.reaction) v = 0;
@@ -613,7 +618,7 @@ function simStep(dt, verbose) {
 
     // kesalahan kecil (melebar)
     if (r.mistakeT > 0) { r.mistakeT -= dt; v *= 0.55; }
-    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.tyre < 15 ? 1.6 : 1) / raceDur * dt) {
+    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.tyre < 15 ? 1.6 : 1) * (1 + RS.wet) / raceDur * dt) {
       r.mistakeT = rand(0.5, 1.4);
       if (verbose && (r.isPlayer || r.rank <= 6)) addLog(`😬 ${nm(r)} melebar di tikungan, kehilangan waktu!`, 'log-warn');
     }
@@ -633,7 +638,7 @@ function simStep(dt, verbose) {
           else v = Math.min(v, vAhead * 1.0004);          // tertahan di belakang — duel!
         }
         // risiko crash saat bertarung ketat
-        if (Math.random() < r.crashRate * S.crash / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
+        if (Math.random() < r.crashRate * S.crash * risk / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
       }
     }
     // tidak boleh "menembus" motor di depan kecuali sedang menyalip
@@ -644,7 +649,7 @@ function simStep(dt, verbose) {
     if (r.passing > 0) r.passing -= dt;
 
     // crash acak
-    if (T > 3 && Math.random() < r.crashRate * S.crash / raceDur * dt) { crashRider(r, verbose); continue; }
+    if (T > 3 && Math.random() < r.crashRate * S.crash * risk / raceDur * dt) { crashRider(r, verbose); continue; }
 
     // lane drift supaya rombongan tidak menumpuk satu titik
     if (Math.random() < dt * 0.5) r.laneT = rand(-1.2, 1.2);
@@ -667,6 +672,7 @@ function simStep(dt, verbose) {
         if (verbose && T > SIM_LAP * 2.5) addLog(`🟣 Lap tercepat: ${nm(r)} ${fmtTime(lt * RS.scale)}`, 'log-purple');
       }
       if (newLap >= RS.laps) finishRider(r, verbose);
+      else maybeEnterPit(r, verbose);
     }
     if (newLap === 0 && prevLap < 0) r.lapStart = T; // melewati garis start pertama kali
   }
@@ -724,7 +730,7 @@ function simStep(dt, verbose) {
 // ─────────────────────────────────────────────────────────────
 function wearTyre(r, dist, verbose) {
   const S = stratOf(r);
-  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1) * (1 - (r.attr?.tyre || 0) * 0.04));
+  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1) * (1 - (r.attr?.tyre || 0) * 0.04) * wetWear(r));
   r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
   if (!verbose || !r.isPlayer) return;
   if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); AUDIO.play('warn'); }

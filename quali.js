@@ -56,6 +56,7 @@ function startQualiSession(cls) {
   buildFollowSelect();
   setSpeed(1);
   buildTrackSVG(round);
+  weatherInit();
   buildTower();
   renderFrame(true);
   updateTower(); updateMeCard();
@@ -86,13 +87,13 @@ function qualiStep(dt, verbose) {
       if (verbose && qualiRelevant(r)) addLog(`🛞 ${nm(r)} keluar dari pit lane.`);
     }
     const flying = r.lapIdx >= 1;
-    let v = r.baseV * (flying ? 1 + r.lapNoise : 0.86);
+    let v = r.baseV * (flying ? 1 + r.lapNoise : 0.86) * gripFactor(r);
     if (flying && Math.random() < r.mistakeRate * 0.4 * dt / SIM_LAP) {
       r.mistakeT = rand(0.4, 1.1);
       if (verbose && (qualiRelevant(r) || r.rank <= 3)) addLog(`😬 ${nm(r)} melebar — lap cepatnya rusak!`, 'log-warn');
     }
     if (r.mistakeT > 0) { r.mistakeT -= dt; v *= 0.55; }
-    if (flying && Math.random() < r.crashRate * 0.3 * dt / SIM_LAP) { crashRider(r, verbose); continue; }
+    if (flying && Math.random() < r.crashRate * 0.3 * wetRisk(r) * dt / SIM_LAP) { crashRider(r, verbose); continue; }
     r.d += v * dt;
     if (Math.floor(r.d) > r.lapIdx) {                  // melewati garis
       const tx = T - (r.d - Math.floor(r.d)) / Math.max(v, 1e-6);   // saat tepat melewati garis

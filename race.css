@@ -643,3 +643,24 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
   .setup-card { padding: 4px 6px; }
   .setup-card small { display: none; }
 }
+
+/* ═══════════ v13: cuaca ═══════════ */
+.track-wrap { position: relative; }
+.rain-fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; transition: opacity 1.2s;
+  background-image:
+    linear-gradient(100deg, transparent 47%, rgba(190, 215, 255, .55) 49%, rgba(190, 215, 255, .55) 50%, transparent 52%),
+    linear-gradient(100deg, transparent 47%, rgba(190, 215, 255, .38) 49%, rgba(190, 215, 255, .38) 50%, transparent 52%),
+    linear-gradient(rgba(15, 30, 55, .32), rgba(15, 30, 55, .32));
+  background-size: 23px 61px, 37px 89px, 100% 100%;
+  animation: rainfall .45s linear infinite; }
+@keyframes rainfall { from { background-position: 0 0, 11px 30px, 0 0; } to { background-position: -10.7px 61px, -4.7px 119px, 0 0; } }
+#track-svg .trk-asphalt, #track-svg .trk-grass { transition: filter 1.5s; }
+#track-svg.trk-wet .trk-asphalt { filter: brightness(calc(1 - var(--wet, 0) * .35)) saturate(calc(1 + var(--wet, 0) * .6)); }
+#track-svg.trk-wet .trk-grass { filter: brightness(calc(1 - var(--wet, 0) * .3)); }
+.wx-tag { font-weight: 800; }
+.pit-btn { border-color: #6fa8ff !important; }
+.pit-btn.active { background: rgba(111, 168, 255, .25) !important; color: #fff !important; box-shadow: 0 0 10px rgba(111, 168, 255, .5); }
+@media (prefers-reduced-motion: reduce) { .rain-fx { animation: none; } }
+.pit-btn:not(:disabled):not(.active) { opacity: .55; }
+.pit-btn.pit-ready { opacity: 1 !important; animation: pitpulse 1s ease-in-out infinite; }
+@keyframes pitpulse { 50% { box-shadow: 0 0 14px rgba(111, 168, 255, .9); } }
