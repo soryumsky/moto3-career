@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Road to MotoGP" />
-  <link rel="stylesheet" href="style.css?v=10" />
-  <link rel="stylesheet" href="race.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="race.css?v=11" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
 </head>
 <body>
@@ -51,6 +51,10 @@
             <div class="btn-home-sub">Install ke HP · layar penuh &amp; offline</div>
           </div>
         </button>
+      </div>
+      <div class="audio-toggles">
+        <button class="au-toggle" data-audio-toggle="music"><span class="au-ico">🎵</span><span class="au-lbl">Musik: ON</span></button>
+        <button class="au-toggle" data-audio-toggle="sfx"><span class="au-ico">🔊</span><span class="au-lbl">Efek suara: ON</span></button>
       </div>
       <div id="saved-games-list" class="saved-games-panel hidden"></div>
     </div>
@@ -153,6 +157,7 @@
         <button class="spd-btn" data-speed="2">2x</button>
         <button class="spd-btn" data-speed="4">4x</button>
         <button class="spd-btn" data-speed="8">8x</button>
+        <button class="spd-btn au-btn" data-audio-toggle="sfx" title="Suara motor & efek (M = semua suara)"><span class="au-ico">🔊</span></button>
         <button class="spd-btn spd-skip" id="skip-btn" title="Langsung ke hasil">⏭</button>
       </div>
     </header>
@@ -294,9 +299,10 @@
   <div id="rider-card" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
       <div class="ig-modal rc-modal"><button class="rc-close" aria-label="Tutup">✕</button><div class="rc-body"></div></div>
     </div>
-  <script src="data.js?v=10"></script>
-  <script src="script.js?v=10"></script>
-  <script src="career.js?v=10"></script>
-  <script src="pwa.js?v=10"></script>
+  <script src="data.js?v=11"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="script.js?v=11"></script>
+  <script src="career.js?v=11"></script>
+  <script src="pwa.js?v=11"></script>
 </body>
 </html>

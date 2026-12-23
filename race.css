@@ -558,3 +558,13 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
   .rc-table { font-size: 11px; }
   .rc-table td { padding: 3px 5px; }
 }
+
+/* ═══════════ v9: audio ═══════════ */
+.audio-toggles { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+.au-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border-bright); background: rgba(20, 28, 53, .8); color: var(--text-primary); font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; }
+.au-toggle.off { color: var(--text-dim); border-color: var(--border); }
+.au-btn.off { opacity: .5; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .audio-toggles { margin-top: 6px; gap: 6px; }
+  .au-toggle { padding: 3px 10px; font-size: 11px; }
+}

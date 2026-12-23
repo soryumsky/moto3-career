@@ -31,6 +31,7 @@ const SCREEN_IDS = ['home-screen', 'setup-screen', 'race-screen', 'championship-
 function showScreen(id) {
   SCREEN_IDS.forEach(s => { const el = document.getElementById(s); el.classList.remove('active'); el.style.display = 'none'; });
   const t = document.getElementById(id); t.style.display = 'flex'; t.classList.add('active');
+  if (typeof AUDIO !== 'undefined') AUDIO.onScreen(id);
 }
 
 // Simulasi
@@ -177,7 +178,7 @@ const RS = {
   view: { x: 0, y: 0, w: 1000, h: 600 },
 };
 
-function stopRaceLoop() { RS.running = false; cancelAnimationFrame(RS.raf); }
+function stopRaceLoop() { RS.running = false; cancelAnimationFrame(RS.raf); AUDIO.raceStop(); }
 
 function startRound(cls) {
   const round = CS.currentRound;
@@ -540,13 +541,14 @@ function runStartLights() {
   txt.textContent = 'BERSIAP…';
   box.classList.remove('hidden');
   let i = 0;
+  AUDIO.raceStart(RS.cls);
   const iv = setInterval(() => {
-    if (i < 5) { lights[i].classList.add('on'); i++; return; }
+    if (i < 5) { lights[i].classList.add('on'); i++; AUDIO.play('light'); return; }
     clearInterval(iv);
     setTimeout(() => {
       lights.forEach(l => l.classList.remove('on'));
       txt.textContent = 'GO! GO! GO!';
-      RS.started = true;
+      RS.started = true; AUDIO.play('go');
       addLog('🟢 Lampu padam — balapan dimulai!', 'log-lap');
       setTimeout(() => box.classList.add('hidden'), 700);
     }, randInt(300, 1100));
@@ -568,6 +570,7 @@ function loop(ts) {
     while (simDt > 1e-6) { const st = Math.min(SUBSTEP, simDt); simStep(st, true); simDt -= st; if (RS.done) break; }
   }
   renderFrame(false, dtReal);
+  AUDIO.update(dtReal);
   if (ts - RS.lastTowerUpdate > 120) { updateTower(); updateMeCard(); RS.lastTowerUpdate = ts; document.getElementById('race-clock').textContent = fmtClock(RS.t * RS.scale); }
   RS.raf = requestAnimationFrame(loop);
 }
@@ -677,6 +680,7 @@ function simStep(dt, verbose) {
           RS.passCooldown[key] = T; RS.passCooldown[b.id + '-' + a.id] = T;
           const msg = i === 0 ? `🏆 ${nm(a)} merebut <b>pimpinan</b> dari ${nm(b)}!`
             : `⚔️ ${nm(a)} menyalip ${nm(b)} untuk <b>P${i + 1}</b>`;
+          if ([a.id, b.id].includes(RS.followId) || a.isPlayer || b.isPlayer) AUDIO.play('whoosh');
           addLog(msg, a.isPlayer ? 'log-me' : b.isPlayer ? 'log-me-lost' : (i === 0 ? 'log-finish' : ''));
         }
       }
@@ -686,7 +690,7 @@ function simStep(dt, verbose) {
   // lap terakhir
   const leader = riderRS(RS.order[0]);
   if (verbose && !leader.finished && Math.floor(leader.d) === RS.laps - 1 && RS.lastLapAnnounced < RS.laps) {
-    RS.lastLapAnnounced = RS.laps; addLog('🔔 <b>LAP TERAKHIR!</b>', 'log-lap');
+    RS.lastLapAnnounced = RS.laps; addLog('🔔 <b>LAP TERAKHIR!</b>', 'log-lap'); AUDIO.play('bell');
   }
 
   // selesai?
@@ -704,7 +708,7 @@ function wearTyre(r, dist, verbose) {
   r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1));
   r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
   if (!verbose || !r.isPlayer) return;
-  if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); }
+  if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); AUDIO.play('warn'); }
   if (r.tyre < 8 && r.tyreWarn < 2) { r.tyreWarn = 2; addLog('🛞 Ban Anda <b>habis</b>! Kecepatan turun drastis.', 'log-crash'); }
 }
 
@@ -798,6 +802,7 @@ function updateStratUI() {
 function crashRider(r, verbose) {
   r.crashed = true; r.crashT = RS.t;
   if (verbose) {
+    AUDIO.play('crash', r.isPlayer || r.id === RS.followId);
     addLog(`💥 ${nm(r)} <b>CRASH!</b> Balapan selesai baginya.`, 'log-crash');
     const p = trackPoint(r.d, r.lane);
     const svg = document.getElementById('track-svg');
@@ -815,7 +820,7 @@ function finishRider(r, verbose) {
   RS.finishedCount++;
   if (RS.finishedCount === 1) {
     RS.winnerTime = RS.t;
-    if (verbose) addLog(`🏁 ${nm(r)} <b>MEMENANGKAN</b> balapan!`, 'log-finish');
+    if (verbose) { addLog(`🏁 ${nm(r)} <b>MEMENANGKAN</b> balapan!`, 'log-finish'); AUDIO.play('finish'); }
   } else if (verbose && r.isPlayer) {
     addLog(`🏁 ${nm(r)} finis di posisi <b>P${RS.finishedCount}</b>`, 'log-me');
   }
@@ -863,6 +868,7 @@ function skipRace() {
   if (RS.done) return;
   if (!RS.started) { RS.started = true; document.getElementById('start-lights').classList.add('hidden'); }
   let guard = 0;
+  AUDIO.raceStop();
   while (!RS.done && guard++ < 200000) simStep(SUBSTEP, false);
   addLog('⏭ Balapan disimulasikan sampai selesai.', 'log-lap');
   updateTower(); updateMeCard(); renderFrame(true);
