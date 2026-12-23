@@ -56,6 +56,8 @@ function startQualiSession(cls) {
   buildFollowSelect();
   setSpeed(1);
   buildTrackSVG(round);
+  // semua pembalap mulai di garasi timnya
+  RS.riders.forEach(r => { r.d = pitBoxOf(r); r.lane = r.laneT = RS.pit.boxLane; r.pit = null; r.home = false; });
   weatherInit();
   buildTower();
   renderFrame(true);
@@ -80,11 +82,20 @@ function qualiStep(dt, verbose) {
   RS.t += dt;
   const T = RS.t;
   for (const r of RS.riders) {
-    if (r.crashed || r.finished) continue;
+    if (r.crashed || r.home) continue;
     if (r.waiting) {
       if (T < r.exitT) continue;
-      r.waiting = false; r.lapStart = T; r.d = 0; r.lapIdx = 0;
-      if (verbose && qualiRelevant(r)) addLog(`🛞 ${nm(r)} keluar dari pit lane.`);
+      r.waiting = false; r.lapStart = T; r.lapIdx = 0;
+      r.pit = { phase: 'out', k: 0, stopT: 0 };
+      if (verbose && qualiRelevant(r)) addLog(`🛞 ${nm(r)} keluar dari garasi ${teamOf(r.teamId).name}.`);
+    }
+    if (r.pit) { r.d += pitMove(r, dt, false) * dt; continue; }      // di pit lane (keluar / kembali ke garasi)
+    r.lane += (r.laneT - r.lane) * Math.min(1, dt * 1.5);
+    if (r.finished) {                                    // in-lap: pelan kembali ke pit
+      const prev = r.d, k = Math.floor(prev) + 1;
+      r.d += r.baseV * 0.75 * gripFactor(r) * dt;
+      if (prev < k + RS.pit.inD && r.d >= k + RS.pit.inD) r.pit = { phase: 'in', k, stopT: 0, park: true };
+      continue;
     }
     const flying = r.lapIdx >= 1;
     let v = r.baseV * (flying ? 1 + r.lapNoise : 0.86) * gripFactor(r);
@@ -122,7 +133,7 @@ function qualiStep(dt, verbose) {
   // urutan: waktu terbaik; yang belum punya waktu di belakang
   RS.order = [...RS.riders].sort((a, b) => (a.bestLap - b.bestLap) || (a.exitT - b.exitT)).map(r => r.id);
   RS.order.forEach((id, i) => { const r = riderRS(id); r.prevRank = r.rank; r.rank = i + 1; if (r.flash > 0) r.flash -= dt; });
-  if (RS.riders.every(r => r.finished || r.crashed)) finishQuali();
+  if (RS.riders.every(r => r.home || r.crashed)) finishQuali();
 }
 
 function updateTowerQuali() {

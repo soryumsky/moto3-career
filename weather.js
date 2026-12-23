@@ -57,7 +57,7 @@ function weatherInit() {
   RS.flagShown = false;
   const tyre = RS.wet > WET_CROSS ? 'rain' : 'slick';
   RS.riders.forEach(r => {
-    r.tyreType = tyre; r.inPit = 0; r.pitReq = false; r.pits = 0;
+    r.tyreType = tyre; r.pit = null; r.pitReq = false; r.pits = 0;
     r.pitThresh = rand(WET_CROSS - 0.08, WET_CROSS + 0.22);   // AI: seberapa cepat bereaksi
     r.dryThresh = rand(WET_CROSS - 0.25, WET_CROSS - 0.05);
   });
@@ -124,7 +124,7 @@ function weatherStep(dt, verbose) {
   // keputusan pit AI + peringatan pemain
   const target = rightTyre();
   for (const r of RS.riders) {
-    if (r.crashed || r.finished || r.inPit > 0 || r.pitReq || r.tyreType === target) continue;
+    if (r.crashed || r.finished || r.pit || r.pitReq || r.tyreType === target) continue;
     if (r.isPlayer) {
       const bad = r.tyreType === 'slick' ? RS.wet > 0.85 : RS.wet < 0.1;
       if (bad) { r.pitReq = true; if (verbose) addLog('📻 Tim memanggil Anda <b>masuk pit</b> — kondisi trek sudah tidak cocok dengan ban Anda!', 'log-me'); updatePitBtn(); }
@@ -137,27 +137,6 @@ function weatherStep(dt, verbose) {
       if (verbose && (r.rank <= 5 || r.id === RS.followId)) addLog(`🔧 ${nm(r)} memutuskan masuk pit untuk ganti motor.`);
     }
   }
-  // pembalap di pit lane
-  for (const r of RS.riders) {
-    if (r.inPit <= 0 || r.crashed || r.finished) continue;
-    r.inPit -= dt;
-    r.d += r.baseV * PIT_LANE_SPEED * dt;
-    if (r.inPit <= 0) {
-      r.inPit = 0; r.laneT = rand(-1, 1);
-      if (verbose && (r.isPlayer || r.rank <= 6 || r.id === RS.followId)) addLog(`🏍️ ${nm(r)} keluar pit dengan motor ban ${r.tyreType === 'rain' ? 'hujan 🌧️' : 'slick ☀️'} (P${r.rank}).`);
-    }
-  }
-}
-// dipanggil saat pembalap melewati garis finis (dari simStep)
-function maybeEnterPit(r, verbose) {
-  if (!r.pitReq || r.finished || r.crashed) return false;
-  r.pitReq = false; r.pits++;
-  r.inPit = PIT_REAL / RS.scale / (1 - PIT_LANE_SPEED);
-  r.tyreType = r.tyreType === 'rain' ? 'slick' : 'rain';
-  r.tyre = 100; r.tyreWarn = 0; r.lane = r.laneT = 2.7;
-  if (verbose && (r.isPlayer || r.rank <= 8 || r.id === RS.followId)) addLog(`🔧 ${nm(r)} masuk pit — <b>ganti motor</b>.`, r.isPlayer ? 'log-me' : '');
-  if (r.isPlayer) updatePitBtn();
-  return true;
 }
 // pit hanya masuk akal ke arah perubahan cuaca, setelah bendera putih
 function pitAllowed(me) {
@@ -168,7 +147,7 @@ function pitAllowed(me) {
 }
 function requestPlayerPit() {
   const me = RS.riders.find(r => r.isPlayer);
-  if (!me || me.crashed || me.finished || me.inPit > 0) return;
+  if (!me || me.crashed || me.finished || !!me.pit) return;
   if (!pitAllowed(me) && !me.pitReq) { showToast(RS.W.type === 'rain' && me.tyreType === 'slick' ? '🔧 Tunggu hujan turun dulu' : RS.W.type === 'drying' && me.tyreType === 'rain' ? '🔧 Tunggu trek mulai mengering' : '🔧 Motor Anda sudah sesuai kondisi'); return; }
   me.pitReq = !me.pitReq;
   addLog(me.pitReq ? '📻 Anda akan <b>masuk pit</b> di akhir lap ini.' : '📻 Rencana masuk pit dibatalkan.', 'log-me');
@@ -178,8 +157,8 @@ function updatePitBtn() {
   const b = document.getElementById('pit-btn'); if (!b) return;
   const me = RS.riders.find(r => r.isPlayer); if (!me) return;
   b.classList.toggle('active', !!me.pitReq);
-  b.querySelector('em').textContent = me.inPit > 0 ? 'Di pit' : me.pitReq ? 'Lap ini' : `Pit · ${me.tyreType === 'rain' ? '🌧️' : '☀️'}`;
-  b.disabled = me.crashed || me.finished || me.inPit > 0;
+  b.querySelector('em').textContent = !!me.pit ? 'Di pit' : me.pitReq ? 'Lap ini' : `Pit · ${me.tyreType === 'rain' ? '🌧️' : '☀️'}`;
+  b.disabled = me.crashed || me.finished || !!me.pit;
   b.classList.toggle('pit-ready', pitAllowed(me) && !me.pitReq);
 }
 document.addEventListener('keydown', (e) => {

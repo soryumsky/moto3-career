@@ -16,7 +16,7 @@ function snapshot() {
   const n = RS.riders.length, f = new Float32Array(n * 3);
   RS.riders.forEach((r, i) => {
     f[i * 3] = r.d; f[i * 3 + 1] = r.lane;
-    f[i * 3 + 2] = (r.crashed ? 1 : 0) | (r.finished ? 2 : 0) | (r.inPit > 0 ? 4 : 0);
+    f[i * 3 + 2] = (r.crashed ? 1 : 0) | (r.finished ? 2 : 0) | (r.pit ? 4 : 0);
   });
   RS.snaps.push({ t: RS.t, f });
   RS.snapT = RS.t;
@@ -87,7 +87,7 @@ function replayLoop(now) {
     let d = A.f[i * 3] + (B.f[i * 3] - A.f[i * 3]) * k, lane = A.f[i * 3 + 1] + (B.f[i * 3 + 1] - A.f[i * 3 + 1]) * k;
     if (flags & 2) d = RS.laps + Math.max(0, R.t - r.finishT) * r.baseV * 0.4;
     const p = trackPoint(d, lane);
-    g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+    g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})${flags & 4 ? ' scale(0.72)' : ''}`);
     g.style.opacity = flags & 1 ? '0.35' : '';
     g.classList.toggle('rp-crashed', !!(flags & 1));
     if (r.id === R.focus) focusP = p;

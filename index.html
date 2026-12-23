@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Road to MotoGP" />
-  <link rel="stylesheet" href="style.css?v=13" />
-  <link rel="stylesheet" href="race.css?v=13" />
+  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="race.css?v=14" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
 </head>
 <body>
@@ -105,7 +105,9 @@
               <input class="input-field num-input" id="my-number" type="number" min="1" max="99" placeholder="#" />
             </label>
             <label class="sm" data-career-only>Negara
-              <input class="input-field num-input" id="my-nat" maxlength="3" value="INA" />
+              <input type="hidden" id="my-nat" value="INA" />
+              <span class="nat-wrap"><button type="button" class="input-field nat-btn" id="nat-btn" aria-label="Pilih negara"></button>
+                <span class="nat-pop hidden" id="nat-pop"></span></span>
             </label>
             <label class="sm" data-career-only>Usia
               <input class="input-field num-input" id="my-age" type="number" min="15" max="22" value="17" />
@@ -316,15 +318,17 @@
   <div id="rider-card" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
       <div class="ig-modal rc-modal"><button class="rc-close" aria-label="Tutup">✕</button><div class="rc-body"></div></div>
     </div>
-  <script src="data.js?v=13"></script>
-  <script src="audio.js?v=13"></script>
-  <script src="script.js?v=13"></script>
-  <script src="career.js?v=13"></script>
-  <script src="weather.js?v=13"></script>
-  <script src="records.js?v=13"></script>
-  <script src="goals.js?v=13"></script>
-  <script src="replay.js?v=13"></script>
-  <script src="quali.js?v=13"></script>
-  <script src="pwa.js?v=13"></script>
+  <script src="data.js?v=14"></script>
+  <script src="flags.js?v=14"></script>
+  <script src="audio.js?v=14"></script>
+  <script src="script.js?v=14"></script>
+  <script src="career.js?v=14"></script>
+  <script src="weather.js?v=14"></script>
+  <script src="pitlane.js?v=14"></script>
+  <script src="records.js?v=14"></script>
+  <script src="goals.js?v=14"></script>
+  <script src="replay.js?v=14"></script>
+  <script src="quali.js?v=14"></script>
+  <script src="pwa.js?v=14"></script>
 </body>
 </html>

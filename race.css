@@ -773,3 +773,30 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
 .replaying #track-svg { filter: saturate(.85) contrast(1.05); }
 .rider.rp-crashed .rider-dot { stroke: #ff4d4d; stroke-width: 3; }
 .replaying .tower, .replaying .race-bottom { opacity: .35; pointer-events: none; }
+
+/* ═══════════ v19: pit lane & garasi ═══════════ */
+.pit-lane { fill: none; stroke: #262c42; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.pit-wall { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 1.4; stroke-dasharray: 4 3; }
+.pit-box { stroke: rgba(0, 0, 0, .55); stroke-width: 1; }
+.pit-label { fill: rgba(255, 255, 255, .7); font: 800 9px 'Rajdhani', sans-serif; letter-spacing: .12em; text-anchor: middle; dominant-baseline: middle; }
+#track-svg.trk-wet .pit-lane { filter: brightness(calc(1 - var(--wet, 0) * .35)); }
+
+/* ═══════════ v20: bendera ═══════════ */
+.flag { display: inline-block; margin-right: 3px; font-size: .95em; line-height: 1; vertical-align: -1px; font-style: normal; }
+.flag-css { width: 1.25em; height: .85em; border-radius: 2px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18); }
+.flag-lg { font-size: 1.3em; }
+.flag-css.flag-lg { width: 1.5em; height: 1em; }
+.res-name .flag, .drv-name .flag { margin-right: 4px; }
+.nat-wrap { position: relative; display: block; }
+.nat-btn { display: flex; align-items: center; gap: 6px; cursor: pointer; width: 100%; text-align: left; }
+.nat-btn b { color: var(--text-primary); }
+.nat-caret { margin-left: auto; color: var(--text-dim); font-size: 10px; }
+.nat-pop { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; width: min(420px, 86vw); max-height: 240px; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; border-radius: 10px; border: 1px solid var(--border-bright); background: var(--bg-card); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
+.nat-pop.hidden { display: none; }
+.nat-opt { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 5px 6px; border-radius: 6px; border: 1px solid transparent; background: var(--bg-card2); color: var(--text-primary); cursor: pointer; text-align: left; font-family: inherit; }
+.nat-opt .flag { grid-row: span 2; }
+.nat-opt span:not(.flag) { font-weight: 800; font-size: 12px; }
+.nat-opt small { font-size: 9.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nat-opt:hover, .nat-opt.active { border-color: var(--accent); }
+@media (orientation: landscape) and (max-height: 500px) { .nat-pop { max-height: 55vh; grid-template-columns: repeat(4, 1fr); width: min(520px, 80vw); } }
+.nat-pop { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); }
