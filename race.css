@@ -611,3 +611,35 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
   .session-group { padding: 2px 6px; gap: 4px; }
   .session-group .btn-continue-race { padding: 6px 9px; font-size: 9px; }
 }
+
+/* ═══════════ v12: atribut, latihan, setelan motor ═══════════ */
+.rc-attrs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin-bottom: 10px; }
+.rc-attr { display: grid; grid-template-columns: 118px 1fr 26px; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.rc-attr b { color: var(--text-primary); text-align: right; }
+.rc-bar { height: 7px; background: rgba(255, 255, 255, .07); border-radius: 4px; overflow: hidden; }
+.rc-bar i { display: block; height: 100%; background: #6fa8ff; border-radius: 4px; }
+.train-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 8px; }
+.train-row { display: grid; grid-template-columns: 130px 1fr 28px 28px 34px 34px; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: var(--text-secondary); }
+.train-row b { color: var(--text-primary); text-align: right; }
+.train-row small { color: var(--text-dim); }
+.train-row button { height: 30px; border-radius: 6px; border: 1px solid var(--border-bright); background: var(--bg-card2); color: var(--text-primary); font-size: 16px; font-weight: 800; cursor: pointer; }
+.train-row button:disabled { opacity: .3; cursor: default; }
+.train-pts { color: var(--accent); font-size: 15px; }
+.train-help { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+.btn-train.has-pts { border-color: var(--accent) !important; color: var(--accent) !important; box-shadow: 0 0 12px rgba(232, 180, 0, .3); }
+.btn-train-open { margin-left: 6px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--accent); background: rgba(232, 180, 0, .12); color: var(--accent); font-weight: 800; cursor: pointer; }
+.setup-pick { margin-top: 8px; }
+.setup-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.setup-card { display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border-bright); background: var(--bg-card2); color: var(--text-secondary); text-align: left; cursor: pointer; font-family: 'Rajdhani', sans-serif; }
+.setup-card b { color: var(--text-primary); font-size: 13px; }
+.setup-card small { font-size: 11px; }
+.setup-card.active { border-color: var(--accent); background: rgba(232, 180, 0, .1); }
+.setup-card.active b { color: var(--accent); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .rc-attrs { gap: 2px 10px; margin-bottom: 6px; }
+  .rc-attr { grid-template-columns: 100px 1fr 22px; font-size: 10px; }
+  .train-row { grid-template-columns: 110px 1fr 24px 24px 28px 28px; font-size: 11px; gap: 5px; }
+  .train-row button { height: 24px; }
+  .setup-card { padding: 4px 6px; }
+  .setup-card small { display: none; }
+}

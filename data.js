@@ -215,7 +215,7 @@ const CIRCUITS = [
     shape: [[60,52],[74,50],[84,44],[88,34],[86,22],[78,14],[68,12],[60,18],[62,26],[54,30],[44,26],[40,18],[32,10],[20,10],[10,16],[8,26],[14,32],[22,30],[26,36],[20,42],[14,48],[22,52],[40,52]] },
   { name: 'Red Bull Ring', country: 'Austria', realLap: 99.5, laps: { motogp: 28, moto2: 23, moto3: 20 }, nick: 'Segitiga Alpen',
     desc: 'Sedikit tikungan: tanjakan lurus panjang dan pengereman paling keras musim ini',
-    wear: 0.9, pass: 1.4,
+    wear: 0.9, pass: 1.4, brakeBias: 0.75,
     theme: { bg: '#0a1210', grass: '#25401f', scenery: 'mountains' },
     shape: [[30,50],[55,52],[78,54],[88,50],[86,42],[70,30],[54,18],[46,10],[38,8],[32,14],[36,22],[30,28],[20,30],[12,36],[10,44],[16,50]] },
   { name: 'Motegi', country: 'Jepang', realLap: 116.5, laps: { motogp: 24, moto2: 19, moto3: 17 }, nick: 'Angka Delapan',

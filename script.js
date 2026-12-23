@@ -201,13 +201,14 @@ function startRound(cls) {
   // ── Race riders ──
   RS.riders = quali.map((q, gi) => {
     const r = riderOf(q.id);
-    const perf = perfOf(r);
+    const setup = r.isPlayer ? playerSetup() : aiSetup(circuitProfile(round));
+    const perf = racePerf(r, round, { setup });
     const form = gauss() * 2.0;                       // performa hari ini (form)
     const lapSim = SIM_LAP * (1 + (95 - perf - form) * PERF_K);
     const row = Math.floor(gi / 3), col = gi % 3;
     return {
       id: r.id, name: r.name, number: r.number, teamId: r.teamId, isPlayer: r.isPlayer, skill: r.skill,
-      grid: gi + 1, qualTime: q.time,
+      grid: gi + 1, qualTime: q.time, attr: ensureAttrs(r), setup, form,
       baseV: 1 / lapSim, noise: 0, lane: (col - 1) * 0.9, laneT: (col - 1) * 0.9,
       d: -(row * 0.011 + col * 0.0035 + 0.003),
       reaction: rand(0.05, 0.45) - (r.skill - 75) * 0.006,
@@ -250,7 +251,8 @@ function startRound(cls) {
 
 function circuitTraits(c) {
   const lvl = (v, lo, hi) => v >= hi ? 'tinggi' : v <= lo ? 'rendah' : 'normal';
-  return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span></div>`;
+  const P = circuitProfile(CIRCUITS.indexOf(c));
+  return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span><span>🛣️ ${profileText(P)}</span></div>`;
 }
 
 // mode 'race' = sebelum balapan (pilih strategi, ke grid) · 'session' = akhir sesi kualifikasi yang ditonton
@@ -625,7 +627,8 @@ function simStep(dt, verbose) {
         const vAhead = ahead.baseV * (1 + ahead.noise) * (ahead.mistakeT > 0 ? 0.55 : 1);
         if (v > vAhead && r.passing <= 0) {
           // coba menyalip
-          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend * (RS.circuit.pass || 1);
+          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend * (RS.circuit.pass || 1)
+            * (1 + (r.attr?.overtake || 0) * 0.05);         // atribut menyalip
           if (Math.random() < rate * dt) r.passing = 1.2;
           else v = Math.min(v, vAhead * 1.0004);          // tertahan di belakang — duel!
         }
@@ -721,7 +724,7 @@ function simStep(dt, verbose) {
 // ─────────────────────────────────────────────────────────────
 function wearTyre(r, dist, verbose) {
   const S = stratOf(r);
-  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1));
+  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1) * (1 - (r.attr?.tyre || 0) * 0.04));
   r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
   if (!verbose || !r.isPlayer) return;
   if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); AUDIO.play('warn'); }
@@ -788,6 +791,25 @@ function buildStrategyPicker() {
     setStrategy(b.dataset.strat, false);
     box.querySelectorAll('.strat-card').forEach(x => x.classList.toggle('active', x === b));
   });
+  // setelan motor
+  const setupBox = document.createElement('div');
+  setupBox.className = 'setup-pick';
+  setupBox.innerHTML = `<div class="strat-pick-title">🔧 SETELAN MOTOR <span>— ${profileText(circuitProfile(RS.round))}</span></div>
+    <div class="setup-cards">${Object.entries(SETUPS).map(([id, S]) => `<button class="setup-card ${me.setup === id ? 'active' : ''}" data-setup="${id}">
+      <b>${S.icon} ${S.label}</b><small>${S.desc}</small></button>`).join('')}</div>`;
+  box.appendChild(setupBox);
+  setupBox.querySelectorAll('.setup-card').forEach(b => b.onclick = () => {
+    CS.setup = b.dataset.setup; me.setup = CS.setup;
+    const perf = racePerf(riderOf(me.id), RS.round, { setup: me.setup });
+    me.baseV = 1 / (SIM_LAP * (1 + (95 - perf - me.form) * PERF_K));
+    setupBox.querySelectorAll('.setup-card').forEach(x => x.classList.toggle('active', x === b));
+  });
+}
+
+function profileText(P) {
+  const str = P.straight > 0.6 ? 'banyak lurus panjang' : P.straight < 0.4 ? 'sedikit lurus, berliku' : 'lurus & tikungan seimbang';
+  const brk = P.brake > 0.55 ? 'pengereman keras' : P.brake < 0.3 ? 'tikungan mengalir' : 'tikungan campuran';
+  return `${str} · ${brk}`;
 }
 
 function buildStrategyBar() {

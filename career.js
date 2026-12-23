@@ -27,6 +27,85 @@ function perfOf(r) {
   const t = teamOf(r.teamId), w = CLASSES[t.cls].skillW;
   return r.skill * w + t.rating * (1 - w);
 }
+
+// ─────────────────────────────────────────────────────────────
+//  ATRIBUT PEMBALAP · KARAKTER SIRKUIT · SETELAN MOTOR
+// ─────────────────────────────────────────────────────────────
+// Atribut = kelebihan/kekurangan relatif terhadap skill keseluruhan (−8..+10).
+const ATTRS = [
+  ['brake', 'Pengereman', '🛑'], ['corner', 'Menikung', '🌀'], ['overtake', 'Menyalip', '⚔️'],
+  ['tyre', 'Manajemen ban', '🛞'], ['wet', 'Trek basah', '🌧️'],
+];
+const ATTR_MIN = -8, ATTR_MAX = 10;
+function nameHash(str) { let h = 2166136261; for (const ch of str) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function ensureAttrs(r) {
+  if (r.attr) return r.attr;
+  r.attr = {};
+  ATTRS.forEach(([k]) => {
+    if (r.isPlayer) { r.attr[k] = 0; return; }
+    const a = nameHash(r.name + k) % 1000, b = nameHash(k + r.name + '#') % 1000;   // tetap per nama
+    r.attr[k] = Math.round(((a + b) / 1000 - 1) * 6);
+  });
+  return r.attr;
+}
+const attrVal = (r, k) => clamp(r.skill + ensureAttrs(r)[k], 40, 99);
+
+// Karakter sirkuit dari bentuknya: porsi lurus & tipe tikungan (pengereman keras vs mengalir).
+const _profCache = {};
+function circuitProfile(idx) {
+  if (_profCache[idx]) return _profCache[idx];
+  const c = CIRCUITS[idx], pts = c.shape, N = pts.length, S = [];
+  for (let i = 0; i < N; i++) {
+    const p0 = pts[(i - 1 + N) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    for (let t = 0; t < 1; t += 1 / 40) {
+      const u = 1 - t;
+      S.push([u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0],
+              u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1]]);
+    }
+  }
+  const L = [0];
+  for (let i = 1; i <= S.length; i++) { const a = S[i - 1], b = S[i % S.length]; L.push(L[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const tot = L[L.length - 1], M = 600, R = []; let j = 0;
+  for (let k = 0; k < M; k++) {
+    const sd = k / M * tot; while (L[j + 1] < sd) j++;
+    const f = (sd - L[j]) / (L[j + 1] - L[j] || 1), a = S[j], b = S[(j + 1) % S.length];
+    R.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  const w = 8, ang = (i) => { const a = R[(i + M) % M], b = R[(i + 1 + M) % M]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  let hair = 0, med = 0, str = 0;
+  for (let i = 0; i < M; i++) {
+    let d = ang(i + w) - ang(i - w);
+    while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    d = Math.abs(d);
+    if (d > 0.9) hair++; else if (d > 0.3) med++; else if (d < 0.08) str++;
+  }
+  const brake = c.brakeBias ?? clamp((hair / (hair + med) - 0.05) / 0.6, 0, 1);
+  const straight = clamp((str / M - 0.12) / 0.33, 0, 1);
+  return (_profCache[idx] = { brake, straight });
+}
+
+// Setelan motor: Top speed unggul di sirkuit banyak lurus, Handling di sirkuit berliku.
+const SETUPS = {
+  speed:    { label: 'Top speed', icon: '⚡', desc: 'Lebih cepat di lurus, lebih lambat di tikungan' },
+  balanced: { label: 'Seimbang',  icon: '⚖️', desc: 'Tanpa kelebihan atau kekurangan' },
+  handling: { label: 'Handling',  icon: '🌀', desc: 'Lebih lincah di tikungan, kalah di lurus' },
+};
+function setupBonus(setup, prof) {
+  if (setup === 'speed') return (prof.straight - 0.5) * 3;
+  if (setup === 'handling') return (0.5 - prof.straight) * 3;
+  return 0;
+}
+function bestSetup(prof) { return prof.straight > 0.6 ? 'speed' : prof.straight < 0.4 ? 'handling' : 'balanced'; }
+function aiSetup(prof) { return Math.random() < 0.7 ? bestSetup(prof) : pick(Object.keys(SETUPS)); }
+function playerSetup() { return SETUPS[CS.setup] ? CS.setup : 'balanced'; }
+
+// Performa pada ronde tertentu: skill+motor, ditambah atribut sesuai karakter sirkuit, setelan motor, dan cuaca.
+function racePerf(r, round, { setup = null, wet = 0 } = {}) {
+  const a = ensureAttrs(r), P = circuitProfile(round);
+  const s = setup || (r.isPlayer ? playerSetup() : aiSetup(P));
+  return perfOf(r) + (a.brake * P.brake + a.corner * (1 - P.brake)) * 0.35 + setupBonus(s, P) + wet * a.wet * 0.6;
+}
 function standings(cls) { return [...C(cls).riders].sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.podiums - a.podiums); }
 function teamsByRating(cls) { return [...C(cls).teams].sort((a, b) => b.rating - a.rating); }
 
@@ -38,6 +117,7 @@ function newRider(o) {
     career: { starts: 0, wins: 0, podiums: 0, poles: 0, pts: 0, titles: [] },
   };
   CS.usedNames.push(r.name);
+  ensureAttrs(r);
   return r;
 }
 
@@ -148,7 +228,7 @@ function initNewCareer() {
   const laps = lv === 'full' ? 'full' : parseInt(lv, 10);
   const watch = SETUP_MODE === 'watch';
   CS = {
-    id: `career_${Date.now()}`, version: 3, calendar: 2026, mode: watch ? 'watch' : 'career',
+    id: `career_${Date.now()}`, version: 3, calendar: 2026, mode: watch ? 'watch' : 'career', trainPts: watch ? 0 : 3,
     season: 1, year: START_YEAR, currentRound: 0, laps,
     nextRiderId: 0, usedNames: [], classes: null,
     history: [], phase: 'season', news: null, offers: null, myProgress: null,
@@ -224,7 +304,7 @@ function renderSavedGamesList() {
         <button class="btn-sg-load">${slot.phase === 'retired' ? '📜 LIHAT' : '▶ LANJUT'}</button>
         <button class="btn-sg-del">✕</button>
       </div>`;
-    row.querySelector('.btn-sg-load').onclick = () => { CS = migrateSave(slot); migrateCalendar(); ensureGrid(); saveGame(); VIEW_CLS = isWatch() ? 'motogp' : playerCls(); continueCareer(); };
+    row.querySelector('.btn-sg-load').onclick = () => { CS = migrateSave(slot); migrateCalendar(); ensureGrid(); if (CS.mode !== 'watch' && CS.trainPts == null) CS.trainPts = 3; saveGame(); VIEW_CLS = isWatch() ? 'motogp' : playerCls(); continueCareer(); };
     row.querySelector('.btn-sg-del').onclick = () => { if (confirm('Hapus save ini?')) { deleteSave(slot.id); renderSavedGamesList(); } };
     panel.appendChild(row);
   });
@@ -334,7 +414,7 @@ function qualiStore() {
 function qualiDone(cls, round) { const d = qualiStore()[round]; return !!(d && d[cls]); }
 function simQuali(cls, round) {
   const lapReal = CIRCUITS[round].realLap * CLASSES[cls].lapFactor;
-  return C(cls).riders.map(r => ({ id: r.id, time: lapReal * (1 + (95 - perfOf(r)) * PERF_K + gauss() * 0.0028) }))
+  return C(cls).riders.map(r => ({ id: r.id, time: lapReal * (1 + (95 - racePerf(r, round)) * PERF_K + gauss() * 0.0028) }))
     .sort((a, b) => a.time - b.time);
 }
 function setQuali(cls, round, list, watched) {
@@ -357,7 +437,8 @@ function quickRace(cls, round) {
   const quali = qualiFor(cls, round).list;
   const gridOf = {}; quali.forEach((q, i) => { gridOf[q.id] = i + 1; });
   const res = riders.map(r => {
-    const perf = perfOf(r), form = gauss() * 2.0;
+    const a = ensureAttrs(r);
+    const perf = racePerf(r, round) + a.overtake * 0.08 + a.tyre * 0.1 * (CIRCUITS[round].wear || 1), form = gauss() * 2.0;
     let t = lapsFor(cls, round) * (1 + (95 - perf - form) * PERF_K) + gauss() * 0.002 + gridOf[r.id] * 0.0006;
     if (Math.random() < clamp(0.35 * (1 + (85 - r.skill) / 30), 0.1, 0.7)) t += rand(0.015, 0.04);
     const crash = Math.random() < clamp(0.04 * (1 + (85 - r.skill) / 25), 0.015, 0.09);
@@ -485,6 +566,7 @@ function renderChampionshipScreen() {
       const g = document.createElement('div'); g.className = 'session-group';
       g.appendChild(btn('btn-continue-race', `🏁 BALAPAN ${CLASSES[myCls].label.toUpperCase()}`, () => { VIEW_CLS = null; startRound(); }));
       footer.appendChild(g);
+      footer.appendChild(btn('btn-to-home btn-train' + (CS.trainPts ? ' has-pts' : ''), `🏋️ LATIHAN${CS.trainPts ? ` (${CS.trainPts})` : ''}`, openTraining));
     }
     footer.appendChild(btn('btn-to-home', '🏠 MENU', renderHome));
   }
@@ -678,6 +760,12 @@ function prepareSeasonEnd() {
     if (d > 0 && r.skill >= 88) d = Math.max(0, d - 1 - (r.skill >= 91 ? 1 : 0));
     if (!r.isPlayer && r.skill >= 92 && Math.random() < 0.4) d -= 1;
     r.skill = clamp(r.skill + d, 60, 97);
+    // atribut AI ikut berkembang: muda menguat di satu bidang, tua mulai menurun
+    if (!r.isPlayer) {
+      const a = ensureAttrs(r), k = pick(ATTRS)[0], age = nextAge(r);
+      if (age <= 23 && Math.random() < 0.5) a[k] = Math.min(ATTR_MAX, a[k] + 1);
+      else if (age >= 31 && Math.random() < 0.4) a[k] = Math.max(ATTR_MIN, a[k] - 1);
+    }
   });
   CLASS_IDS.forEach(c => {
     const maxPts = Math.max(...C(c).teams.map(x => x.pts));
@@ -692,6 +780,10 @@ function prepareSeasonEnd() {
 
   CS.news = news; CS.offers = offers;
   CS.myProgress = me ? { old: oldSkill, now: me.skill, age: nextAge(me) } : null;
+  if (me) {   // poin latihan musim dingin: makin bagus hasilnya, makin banyak
+    const gain = 2 + (me._pos <= 10 ? 1 : 0) + (me._pos <= 3 ? 1 : 0) + (me.wins > 0 ? 1 : 0);
+    CS.trainPts = (CS.trainPts || 0) + gain; CS.myProgress.train = gain;
+  }
   // pembalap yang paling berkembang (ditampilkan di layar transfer)
   CS.risers = allRiders().filter(r => before.has(r.id) && !r.isPlayer).map(r => ({ id: r.id, d: r.skill - before.get(r.id) }))
     .sort((a, b) => b.d - a.d).slice(0, 6);
@@ -746,6 +838,7 @@ function renderTransferScreen() {
     <div class="offer-card"><div class="offer-body">
       ⭐ <b>${esc(me.name)}</b> #${me.number} · ${age} tahun · <b>${CLASSES[myCls].label}</b> · ${myTeam.name}<br>
       Rating pembalap: <b>${p.old}</b> → <b>${me.skill}</b> ${deltaHtml(me.skill - p.old)}${retireHint}
+      ${p.train ? `<br>🏋️ +${p.train} poin latihan · total <b>${CS.trainPts || 0}</b> belum dipakai <button class="btn-train-open" onclick="openTraining()">LATIHAN</button>` : ''}
     </div></div>`;
 
   // news per kelas, kelas pemain di atas
@@ -898,6 +991,8 @@ function showRiderCard(id) {
         <div class="rc-sub">${CLASSES[cls].label} · ${esc(t.name)} · usia ${ageOf(r)} · rating ${r.skill}</div></div>
     </div>
     ${titles.length ? `<div class="rc-titles">🏆 Juara Dunia: ${titles.join(' · ')}</div>` : ''}
+    <div class="rc-attrs">${ATTRS.map(([k, label, icon]) => { const v = attrVal(r, k), o = ensureAttrs(r)[k];
+      return `<div class="rc-attr"><span>${icon} ${label}</span><div class="rc-bar"><i style="width:${(v - 40) / 59 * 100}%;background:${o >= 3 ? '#4cdf7a' : o <= -3 ? '#ff6b6b' : '#6fa8ff'}"></i></div><b>${v}</b></div>`; }).join('')}</div>
     <div class="rc-stats">${stat(cr.starts, 'Start')}${stat(cr.wins, 'Menang')}${stat(cr.podiums, 'Podium')}${stat(cr.poles, 'Pole')}${stat(cr.pts, 'Poin')}${stat(titles.length, 'Gelar')}</div>
     <div class="rc-table-wrap"><table class="rc-table"><thead><tr><th>Tahun</th><th>Kelas</th><th>Tim</th><th>Pos</th><th>Poin</th><th>Win</th><th>Pod</th><th>RTG</th></tr></thead>
       <tbody>${now}${rows}</tbody></table></div>
@@ -912,3 +1007,41 @@ document.addEventListener('click', (e) => {
   if (box && !box.classList.contains('hidden') && (e.target === box || e.target.closest('.rc-close'))) box.classList.add('hidden');
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.getElementById('rider-card')?.classList.add('hidden'); });
+
+
+// ─────────────────────────────────────────────────────────────
+//  LATIHAN (mode karier): bagikan poin latihan ke atribut
+// ─────────────────────────────────────────────────────────────
+let TRAIN_SESSION = null;   // poin yang dipakai sejak modal dibuka (bisa dibatalkan)
+function openTraining() {
+  const me = playerRider(); if (!me) return;
+  TRAIN_SESSION = {};
+  renderTraining();
+  document.getElementById('train-modal').classList.remove('hidden');
+}
+function renderTraining() {
+  const me = playerRider(), a = ensureAttrs(me), pts = CS.trainPts || 0;
+  document.getElementById('train-body').innerHTML = `
+    <div class="ig-title">🏋️ LATIHAN PEMBALAP</div>
+    <div class="ig-sub">Poin tersisa: <b class="train-pts">${pts}</b> · 1 poin = +1 atribut (maks. +${ATTR_MAX} di atas rating ${me.skill}). Poin bertambah tiap akhir musim sesuai hasil Anda.</div>
+    <div class="train-list">${ATTRS.map(([k, label, icon]) => `
+      <div class="train-row"><span class="train-lbl">${icon} ${label}</span>
+        <div class="rc-bar"><i style="width:${(attrVal(me, k) - 40) / 59 * 100}%"></i></div>
+        <b>${attrVal(me, k)}</b><small>${a[k] >= 0 ? '+' : ''}${a[k]}</small>
+        <button data-k="${k}" data-d="-1" ${TRAIN_SESSION[k] ? '' : 'disabled'}>−</button>
+        <button data-k="${k}" data-d="1" ${pts && a[k] < ATTR_MAX ? '' : 'disabled'}>+</button></div>`).join('')}</div>
+    <div class="train-help">🛑 Pengereman & 🌀 Menikung: lebih cepat di sirkuit yang sesuai · ⚔️ Menyalip: lebih mudah melewati lawan · 🛞 Manajemen ban: ban lebih awet · 🌧️ Trek basah: lebih cepat saat hujan</div>`;
+  document.querySelectorAll('#train-body button[data-k]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k, d = Number(b.dataset.d);
+    a[k] += d; CS.trainPts -= d; TRAIN_SESSION[k] = (TRAIN_SESSION[k] || 0) + d;
+    saveGame(); renderTraining();
+  });
+}
+document.addEventListener('click', (e) => {
+  const m = document.getElementById('train-modal');
+  if (m && !m.classList.contains('hidden') && (e.target === m || e.target.closest('.train-close'))) {
+    m.classList.add('hidden');
+    if (document.getElementById('championship-screen').classList.contains('active')) renderChampionshipScreen();
+    if (document.getElementById('transfer-screen').classList.contains('active')) renderTransferScreen();
+  }
+});
