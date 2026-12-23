@@ -568,3 +568,32 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
   .audio-toggles { margin-top: 6px; gap: 6px; }
   .au-toggle { padding: 3px 10px; font-size: 11px; }
 }
+
+/* ═══════════ v10: grafik posisi per lap ═══════════ */
+.res-tabs { display: flex; gap: 6px; margin: 10px 0 8px; }
+.res-tab { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-bright); background: var(--bg-card2); color: var(--text-secondary); font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer; }
+.res-tab.active { border-color: var(--accent); color: var(--accent); background: rgba(232, 180, 0, .1); }
+.lap-chart-box { background: rgba(8, 12, 24, .6); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+.lc-hint { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
+.lc-scroll { overflow: auto; max-height: 52vh; -webkit-overflow-scrolling: touch; }
+.lap-chart { display: block; font-family: 'Rajdhani', sans-serif; }
+.lc-grid { stroke: rgba(255, 255, 255, .06); stroke-width: 1; }
+.lc-v { stroke: rgba(255, 255, 255, .08); }
+.lc-axis { fill: var(--text-dim); font-size: 10px; font-weight: 700; }
+.lc-lap { text-anchor: middle; }
+.lc-line { stroke-width: 2.2; opacity: .8; transition: opacity .15s, stroke-width .15s; }
+.lc-hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
+.lc-dot { opacity: .9; }
+.lc-num { font-size: 10px; font-weight: 800; text-anchor: middle; }
+.lc-name { fill: var(--text-secondary); font-size: 11px; font-weight: 700; }
+.lc-crash { font-size: 11px; font-weight: 800; }
+.lc-rider { cursor: pointer; }
+.lap-chart.has-sel .lc-rider:not(.sel) { opacity: .16; }
+.lc-rider.sel .lc-line { stroke-width: 4; opacity: 1; filter: drop-shadow(0 0 4px var(--tc)); }
+.lc-rider.sel .lc-name { fill: #fff; }
+.lc-rider.sel .lc-dot { r: 3.6; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .res-tabs { margin: 6px 0 4px; }
+  .res-tab { padding: 4px 8px; font-size: 12px; }
+  .lc-scroll { max-height: 58vh; }
+}

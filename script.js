@@ -189,6 +189,7 @@ function startRound(cls) {
   RS.scale = lapReal / SIM_LAP;
   RS.t = 0; RS.finishedCount = 0; RS.winnerTime = null; RS.done = false; RS.started = false;
   RS.fastest = { time: Infinity, id: null }; RS.leaderId = null; RS.lastLapAnnounced = 0;
+  RS.lapCount = {};   // berapa pembalap sudah melewati garis di lap ke-n (untuk grafik posisi)
   RS.passCooldown = {}; RS.focus = false; RS.followId = null; RS.lastFollowId = null; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
 
   // ── Qualifying ──
@@ -641,6 +642,8 @@ function simStep(dt, verbose) {
     if (newLap > prevLap && newLap >= 1) {
       const lt = T - r.lapStart;
       r.lapStart = T; r.lapsDone = newLap;
+      RS.lapCount[newLap] = (RS.lapCount[newLap] || 0) + 1;
+      (r.lapPos = r.lapPos || [])[newLap] = RS.lapCount[newLap];   // posisi saat melewati garis lap ini
       r.lastLap = lt;
       if (lt < r.bestLap) r.bestLap = lt;
       if (newLap >= 2 && lt < RS.fastest.time) {
@@ -944,7 +947,66 @@ function showResult(finishers, dnfs) {
   });
   const last = CS.currentRound >= TOTAL_ROUNDS;
   document.getElementById('next-circuit-btn').textContent = last ? '🏆 HASIL AKHIR MUSIM' : `🏁 BERIKUTNYA: ${CIRCUITS[CS.currentRound].name.toUpperCase()}`;
+  buildLapChart(finishers, dnfs);
+  setResultTab('list');
   document.getElementById('result-overlay').classList.remove('hidden');
+}
+
+// ─────────────────────────────────────────────────────────────
+//  GRAFIK POSISI PER LAP (layar hasil)
+// ─────────────────────────────────────────────────────────────
+function setResultTab(tab) {
+  document.querySelectorAll('.res-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('result-list').classList.toggle('hidden', tab !== 'list');
+  document.getElementById('result-chart').classList.toggle('hidden', tab !== 'chart');
+}
+
+function buildLapChart(finishers, dnfs) {
+  const box = document.getElementById('result-chart');
+  const riders = [...finishers, ...dnfs], N = riders.length, L = RS.laps;
+  const ROW = 18, TOP = 26, LEFT = 46, RIGHT = 150, BOTTOM = 10;
+  const W = Math.max(640, LEFT + RIGHT + L * 34), H = TOP + N * ROW + BOTTOM;
+  const x = (lap) => LEFT + (lap / L) * (W - LEFT - RIGHT);
+  const y = (pos) => TOP + (pos - 0.5) * ROW;
+  const teamSeen = {};
+  let g = '';
+  // garis bantu posisi & lap
+  for (let p = 1; p <= N; p++) g += `<line class="lc-grid" x1="${x(0)}" x2="${x(L)}" y1="${y(p)}" y2="${y(p)}"/><text class="lc-axis" x="${x(0) - 30}" y="${y(p) + 4}">P${p}</text>`;
+  const every = L <= 12 ? 1 : L <= 24 ? 2 : 5;
+  for (let l = 0; l <= L; l++) {
+    if (l % every && l !== L) continue;
+    g += `<line class="lc-grid lc-v" x1="${x(l)}" x2="${x(l)}" y1="${TOP - 6}" y2="${H - BOTTOM}"/><text class="lc-axis lc-lap" x="${x(l)}" y="${TOP - 10}">${l === 0 ? 'GRID' : l === L ? '🏁' : 'L' + l}</text>`;
+  }
+  // garis tiap pembalap
+  const lines = riders.map(r => {
+    const t = teamOf(r.teamId), dash = teamSeen[t.id] ? ' stroke-dasharray="7 4"' : ''; teamSeen[t.id] = true;
+    const pts = [[0, r.grid]];
+    (r.lapPos || []).forEach((p, l) => { if (l > 0 && p) pts.push([l, p]); });
+    const path = pts.map(([l, p]) => `${x(l).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
+    const [ll, lp] = pts[pts.length - 1];
+    const end = r.crashed
+      ? `<text class="lc-crash" x="${x(ll) + 8}" y="${y(lp) + 4}" fill="${t.color}">✕ ${esc(surname(r.name))}</text>`
+      : `<g class="lc-label" transform="translate(${x(L) + 8},${y(lp)})"><rect x="0" y="-8" width="20" height="16" rx="3" fill="${t.color}"/>
+          <text x="10" y="4" class="lc-num" fill="${textOn(t.color)}">${r.number}</text><text x="26" y="4" class="lc-name">${esc(surname(r.name)).toUpperCase()}</text></g>`;
+    return `<g class="lc-rider${r.isPlayer ? ' lc-me' : ''}" data-id="${r.id}" style="--tc:${t.color}">
+      <polyline points="${path}" fill="none" stroke="${t.color}"${dash} class="lc-line"/>
+      <polyline points="${path}" fill="none" class="lc-hit"/>
+      ${pts.map(([l, p]) => `<circle cx="${x(l).toFixed(1)}" cy="${y(p).toFixed(1)}" r="2.6" fill="${t.color}" class="lc-dot"/>`).join('')}
+      ${end}</g>`;
+  });
+  box.innerHTML = `<div class="lc-hint">Ketuk garis atau nama pembalap untuk menyorot · garis putus-putus = pembalap kedua dalam satu tim · ✕ = crash</div>
+    <div class="lc-scroll"><svg class="lap-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}${lines.join('')}</svg></div>`;
+  const svg = box.querySelector('svg');
+  const sel = new Set([RS.riders.find(r => r.isPlayer)?.id, RS.followId].filter(v => v != null));
+  const paint = () => {
+    svg.classList.toggle('has-sel', sel.size > 0);
+    svg.querySelectorAll('.lc-rider').forEach(el => el.classList.toggle('sel', sel.has(Number(el.dataset.id))));
+    svg.querySelectorAll('.lc-rider.sel').forEach(el => el.parentNode.appendChild(el));   // yang disorot di atas
+  };
+  svg.querySelectorAll('.lc-rider').forEach(el => el.addEventListener('click', () => {
+    const id = Number(el.dataset.id); sel.has(id) ? sel.delete(id) : sel.add(id); paint();
+  }));
+  paint();
 }
 function deltaHtml(d) { return d > 0 ? `<span class="pos-gain">▲${d}</span>` : d < 0 ? `<span class="pos-loss">▼${-d}</span>` : `<span class="pos-same">●</span>`; }
 
@@ -978,6 +1040,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('exit-btn').onclick = () => {
     if (confirm('Keluar ke klasemen? Balapan ini akan dibatalkan (hasil balapan sebelumnya tetap tersimpan).')) { stopRaceLoop(); renderChampionshipScreen(); }
   };
+  document.querySelectorAll('.res-tab').forEach(b => b.onclick = () => setResultTab(b.dataset.tab));
   document.getElementById('next-circuit-btn').onclick = () => {
     document.getElementById('result-overlay').classList.add('hidden');
     if (CS.currentRound >= TOTAL_ROUNDS || isWatch()) renderChampionshipScreen(); else startRound();
