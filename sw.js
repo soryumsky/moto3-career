@@ -3,7 +3,7 @@
 // dan samakan dengan angka ?v= pada file CSS/JS di index.html.
 const VERSION = 'rtm-v13';
 const APP_SHELL = [
-  './', './index.html', './style.css', './race.css', './data.js', './script.js', './career.js', './pwa.js', './audio.js', './weather.js', './quali.js',
+  './', './index.html', './style.css', './race.css', './data.js', './script.js', './career.js', './pwa.js', './audio.js', './weather.js', './records.js', './quali.js',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
 ];
 

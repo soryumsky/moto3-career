@@ -243,7 +243,7 @@
         <div class="circuit-name" id="champ-title">KLASEMEN</div>
         <div class="header-meta"><span class="meta-item" id="champ-progress-label"></span></div>
       </div>
-      <div class="header-right"></div>
+      <div class="header-right"><button id="records-btn" class="btn-exit" onclick="openRecords()">🏛️ REKOR</button></div>
     </header>
     <div id="final-champion-banner" class="final-banner hidden"></div>
     <div class="class-tabs" id="class-tabs"></div>
@@ -302,6 +302,9 @@
     <div class="career-scroll"><div id="career-content" class="career-content"></div></div>
   </div>
 
+  <div id="records-modal" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
+    <div class="ig-modal rc-modal rec-modal"><button class="rc-close rec-close" aria-label="Tutup">✕</button><div id="records-body"></div></div>
+  </div>
   <div id="train-modal" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
     <div class="ig-modal rc-modal"><button class="rc-close train-close" aria-label="Tutup">✕</button><div id="train-body"></div></div>
   </div>
@@ -313,6 +316,7 @@
   <script src="script.js?v=13"></script>
   <script src="career.js?v=13"></script>
   <script src="weather.js?v=13"></script>
+  <script src="records.js?v=13"></script>
   <script src="quali.js?v=13"></script>
   <script src="pwa.js?v=13"></script>
 </body>

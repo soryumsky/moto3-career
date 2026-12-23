@@ -21,7 +21,7 @@ function startQualiSession(cls) {
   RS.t = 0; RS.finishedCount = 0; RS.done = false; RS.started = true;
   RS.fastest = { time: Infinity, id: null }; RS.lapCount = {}; RS.passCooldown = {};
   RS.focus = false; RS.followId = null; RS.lastFollowId = null; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
-  RS.poleId = null;
+  RS.poleId = null; RS.recAnnounced = false;
 
   // urutan keluar pit acak; pembalap lebih lambat cenderung keluar lebih awal
   const out = shuffle([...gridRiders(cls)]).sort((a, b) => (perfOf(a) - perfOf(b)) * 0.15 + (Math.random() - 0.5));
@@ -106,6 +106,8 @@ function qualiStep(dt, verbose) {
           if (lt < wasPole) {
             RS.poleId = r.id;
             if (verbose && T > QUALI_GAP * 4) { addLog(`⏱ ${nm(r)} <b>pole sementara</b> ${fmtTime(lt * RS.scale)}`, 'log-purple'); AUDIO.play('whoosh'); }
+            const rec = recStore().qlap[RS.circuit.name]?.[RS.cls];
+            if (verbose && rec && lt * RS.scale < rec.time && !RS.recAnnounced) { RS.recAnnounced = true; addLog(`🏅 ${nm(r)} memecahkan <b>rekor lap kualifikasi</b> (${fmtTime(rec.time)} milik ${esc(surname(rec.name))})!`, 'log-purple'); }
           } else if (verbose && qualiRelevant(r)) addLog(`⏱ ${nm(r)} memperbaiki waktu: ${fmtTime(lt * RS.scale)}`, 'log-me');
         }
       }

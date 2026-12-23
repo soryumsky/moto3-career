@@ -671,6 +671,9 @@ function simStep(dt, verbose) {
       if (lt < r.bestLap) r.bestLap = lt;
       if (newLap >= 2 && lt < RS.fastest.time) {
         RS.fastest = { time: lt, id: r.id };
+        if (verbose && T > SIM_LAP * 2.5 && checkLapRecord('race', RS.round, RS.cls, lt * RS.scale, r.id)) {
+          addLog(`🏅 <b>REKOR LAP BARU</b> di ${RS.circuit.name}: ${nm(r)} ${fmtTime(lt * RS.scale)}!`, 'log-purple'); AUDIO.play('bell');
+        }
         if (verbose && T > SIM_LAP * 2.5) addLog(`🟣 Lap tercepat: ${nm(r)} ${fmtTime(lt * RS.scale)}`, 'log-purple');
       }
       if (newLap >= RS.laps) finishRider(r, verbose);
@@ -932,6 +935,7 @@ function onRaceFinished() {
   const dnfs = RS.order.map(riderRS).filter(r => r.crashed);
   const gridOf = {}; RS.riders.forEach(r => { gridOf[r.id] = r.grid; });
   awardRace(RS.cls, RS.round, finishers.map(r => r.id), dnfs.map(r => r.id), gridOf, RS.fastest.id);
+  if (RS.fastest.id != null) checkLapRecord('race', RS.round, RS.cls, RS.fastest.time * RS.scale, RS.fastest.id);
   CLASS_IDS.filter(c => c !== RS.cls).forEach(c => quickRace(c, RS.round)); // kelas lain di latar belakang
   finishRoundBookkeeping(RS.round);
   saveGame();

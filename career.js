@@ -537,6 +537,7 @@ function simQuali(cls, round) {
     .sort((a, b) => a.time - b.time);
 }
 function setQuali(cls, round, list, watched) {
+  if (list[0] && !list[0].noTime) checkLapRecord('quali', round, cls, list[0].time, list[0].id);
   const d = qualiStore(); (d[round] = d[round] || {})[cls] = { list, watched: !!watched };
 }
 function qualiFor(cls, round) {
@@ -788,7 +789,7 @@ function prepareSeasonEnd() {
     : { year: CS.year, season: CS.season, champs });
 
   const vac = { moto3: [], moto2: [], motogp: [] };
-  const leave = (r, icon, text) => { vac[r._cls].push(r.teamId); removeRider(r); moved.add(r.id); N(r._cls, icon, text); };
+  const leave = (r, icon, text) => { vac[r._cls].push(r.teamId); archiveRider(r); removeRider(r); moved.add(r.id); N(r._cls, icon, text); };
 
   // ── 1. Pensiun (berdasarkan usia) ──
   allRiders().filter(r => !r.isPlayer).forEach(r => {
@@ -1030,7 +1031,7 @@ function acceptOffer(i) {
   const me = playerRider(), oldCls = playerCls(), oldTeam = me.teamId;
   const seat = riderOf(o.replaceId);
   if (o.promo) {
-    if (seat) { removeRider(seat); CS.news.unshift({ cls: o.cls, icon: '⬇️', text: `<b>${esc(seat.name)}</b> kehilangan kursi di ${teamOf(o.teamId).name} untuk memberi tempat bagi Anda.` }); }
+    if (seat) { archiveRider(seat); removeRider(seat); CS.news.unshift({ cls: o.cls, icon: '⬇️', text: `<b>${esc(seat.name)}</b> kehilangan kursi di ${teamOf(o.teamId).name} untuk memberi tempat bagi Anda.` }); }
     moveRider(me, o.cls, o.teamId);
     me.skill = clamp(me.skill - 2, 60, 97);
     const rk = oldCls === 'moto3' ? makeRookie('moto3', oldTeam, 15, 17, 69, 77) : makeRookie(oldCls, oldTeam, 18, 20, 74, 79);
@@ -1069,6 +1070,7 @@ function retirePlayer() {
   const me = playerRider();
   if (!confirm(`Yakin ${me.name} pensiun sekarang? Karier akan berakhir dan tidak bisa dilanjutkan.`)) return;
   CS.phase = 'retired';
+  archiveRider(playerRider());
   CS.retiredYear = CS.year;
   CS.offers?.forEach(o => { if (o.status === 'open') o.status = 'rejected'; });
   saveGame();
