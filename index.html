@@ -174,6 +174,7 @@
         <div class="track-wrap">
           <svg id="track-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
           <div class="rain-fx hidden" id="rain-fx"></div>
+          <div class="replay-banner hidden" id="replay-banner"></div>
           <div class="start-lights hidden" id="start-lights">
             <div class="lights-row"><span></span><span></span><span></span><span></span><span></span></div>
             <div class="lights-text" id="lights-text">BERSIAP…</div>
@@ -224,9 +225,10 @@
         </div>
         <div class="finish-podium" id="result-podium"></div>
         <div class="my-summary" id="result-my-summary"></div>
-        <div class="res-tabs"><button class="res-tab active" data-tab="list">🏁 Hasil</button><button class="res-tab" data-tab="chart">📈 Grafik posisi per lap</button></div>
+        <div class="res-tabs"><button class="res-tab active" data-tab="list">🏁 Hasil</button><button class="res-tab" data-tab="chart">📈 Grafik posisi</button><button class="res-tab" data-tab="moments">🎬 Momen &amp; replay</button></div>
         <div class="finish-full-standings" id="result-list"></div>
         <div class="lap-chart-box hidden" id="result-chart"></div>
+        <div class="moments-box hidden" id="result-moments"></div>
         <div class="result-actions">
           <button id="next-circuit-btn" class="btn-next-circuit">🏁 SIRKUIT BERIKUTNYA</button>
           <button id="view-champ-btn" class="btn-view-champ">📊 KLASEMEN</button>
@@ -321,6 +323,7 @@
   <script src="weather.js?v=13"></script>
   <script src="records.js?v=13"></script>
   <script src="goals.js?v=13"></script>
+  <script src="replay.js?v=13"></script>
   <script src="quali.js?v=13"></script>
   <script src="pwa.js?v=13"></script>
 </body>

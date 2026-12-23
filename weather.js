@@ -110,6 +110,7 @@ function weatherStep(dt, verbose) {
     if (RS.wetAnnounced < 1 && RS.wet > 0.03) {
       RS.wetAnnounced = 1;
       updatePitBtn();
+      addMoment('rain', '🌧️ Hujan mulai turun — bendera putih', [RS.order[0]]);
       if (verbose) { addLog('🌧️ <b>Hujan mulai turun!</b> Bendera putih dikibarkan — <b>flag-to-flag</b>: pembalap boleh masuk pit untuk ganti ke motor ban hujan.', 'log-warn'); AUDIO.play('warn'); showToast('🌧️ Hujan turun! Bendera putih'); }
     }
     if (RS.wetAnnounced < 2 && RS.wet > 0.6) { RS.wetAnnounced = 2; if (verbose) addLog('🌧️ Trek kini <b>basah total</b> — ban slick sangat berbahaya!', 'log-warn'); }
