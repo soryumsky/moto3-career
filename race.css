@@ -733,3 +733,27 @@ span.rider-link:hover, .drv-row.rider-link:hover .drv-name { text-decoration: un
   .rec-table td { font-size: 10.5px; }
 }
 @media (max-width: 600px) { .rec-grid { grid-template-columns: 1fr 1fr; } }
+
+/* ═══════════ v17: target & pencapaian ═══════════ */
+.goals-box { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(76, 223, 122, .35); background: rgba(76, 223, 122, .05); }
+.goal-row { display: grid; grid-template-columns: 20px 1fr auto; gap: 6px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+.goal-row small { color: var(--text-dim); }
+.goal-ok span:nth-child(2) { color: var(--text-primary); }
+.goal-note { font-size: 10px; color: var(--text-dim); }
+.ach-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.ach { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card2); opacity: .5; }
+.ach b { display: block; font-size: 12px; color: var(--text-primary); }
+.ach small { font-size: 10.5px; color: var(--text-dim); }
+.ach-ic { font-size: 20px; width: 26px; text-align: center; }
+.ach.ach-on { opacity: 1; border-color: rgba(232, 180, 0, .5); background: linear-gradient(90deg, rgba(232, 180, 0, .1), var(--bg-card2)); }
+#ach-btn { margin-right: 6px; }
+.ig-title small { font-size: 12px; color: var(--text-dim); margin-left: 6px; }
+@media (max-width: 700px) { .ach-grid { grid-template-columns: 1fr 1fr; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .goal-row { font-size: 10.5px; line-height: 1.45; }
+  .ach { padding: 4px 6px; } .ach-ic { font-size: 16px; }
+}
+.goals-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; cursor: pointer; padding: 5px 10px; }
+.goals-compact .h2h-title { margin: 0 4px 0 0; }
+.goals-compact .h2h-chip { color: var(--text-secondary); }
+.goals-compact .h2h-chip small { color: var(--text-dim); }

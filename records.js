@@ -22,6 +22,7 @@ function checkLapRecord(kind, round, cls, time, riderId) {
   if (cur && cur.time <= time) return false;
   const r = riderOf(riderId); if (!r) return false;
   (R[key] = R[key] || {})[cls] = { time, name: r.name, id: r.id, year: CS.year, nat: r.nat };
+  if (cur && r.isPlayer && typeof unlock === 'function') unlock('record');
   return !!cur;   // rekor pertama di sirkuit ini tidak diumumkan sebagai "rekor baru"
 }
 // pembalap yang meninggalkan grid: simpan ringkasan untuk statistik sepanjang masa

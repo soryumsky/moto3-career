@@ -31,6 +31,7 @@ const SCREEN_IDS = ['home-screen', 'setup-screen', 'race-screen', 'championship-
 function showScreen(id) {
   SCREEN_IDS.forEach(s => { const el = document.getElementById(s); el.classList.remove('active'); el.style.display = 'none'; });
   const t = document.getElementById(id); t.style.display = 'flex'; t.classList.add('active');
+  document.querySelectorAll('.rc-overlay').forEach(m => m.classList.add('hidden'));   // tutup popup yang masih terbuka
   if (typeof AUDIO !== 'undefined') AUDIO.onScreen(id);
 }
 
@@ -936,6 +937,7 @@ function onRaceFinished() {
   const gridOf = {}; RS.riders.forEach(r => { gridOf[r.id] = r.grid; });
   awardRace(RS.cls, RS.round, finishers.map(r => r.id), dnfs.map(r => r.id), gridOf, RS.fastest.id);
   if (RS.fastest.id != null) checkLapRecord('race', RS.round, RS.cls, RS.fastest.time * RS.scale, RS.fastest.id);
+  if (RS.riders.some(r => r.isPlayer)) checkRaceAchievements(RS.cls, RS.round, finishers, RS.fastest.id);
   CLASS_IDS.filter(c => c !== RS.cls).forEach(c => quickRace(c, RS.round)); // kelas lain di latar belakang
   finishRoundBookkeeping(RS.round);
   saveGame();

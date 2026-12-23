@@ -121,6 +121,7 @@ function rollInjury(r, round, wet = 0) {
   const x = Math.random();
   const n = x < 0.55 ? 1 : x < 0.85 ? 2 : x < 0.96 ? 3 : 4 + randInt(0, 2);
   r.injury = n; r.injuredAt = round; r.injuries = (r.injuries || 0) + 1;
+  if (r.isPlayer) r.wasInjured = true;
   const cls = classOf(r);
   // pengganti: pakai lagi pembalap pengganti tim ini bila ada, kalau tidak rekrut pembalap tes
   let sub = C(cls).riders.find(x => x.sub && x.teamId === r.teamId && !x.subActive);
@@ -614,6 +615,8 @@ function renderChampionshipScreen() {
   el.appendChild(hdr);
   const sorted = standings(cls);
   const leaderPts = sorted[0].pts;
+  document.getElementById('ach-btn').classList.toggle('hidden', watch);
+  if (!watch && cls === myCls) { const gb = document.createElement('div'); gb.innerHTML = goalsHtml(final, true); el.appendChild(gb.firstElementChild); }
   const rival = playerRival();
   if (rival && cls === myCls) {
     const box = document.createElement('div'); box.className = 'rival-strip';
@@ -780,6 +783,8 @@ function prepareSeasonEnd() {
       wins: r.wins, podiums: r.podiums, poles: r.poles, dnf: r.dnf, skill: r.skill, champ: r._pos === 1 });
   }));
   const me = playerRider(), myCls = me ? playerCls() : null;
+  const goalRes = me ? settleGoals() : null;
+  if (me) checkSeasonAchievements(goalRes);
   const nextYear = CS.year + 1;
   const nextAge = (r) => nextYear - r.birth;
   const moved = new Set();
@@ -963,7 +968,7 @@ function prepareSeasonEnd() {
   CS.myProgress = me ? { old: oldSkill, now: me.skill, age: nextAge(me) } : null;
   if (me) {   // poin latihan musim dingin: makin bagus hasilnya, makin banyak
     const gain = 2 + (me._pos <= 10 ? 1 : 0) + (me._pos <= 3 ? 1 : 0) + (me.wins > 0 ? 1 : 0);
-    CS.trainPts = (CS.trainPts || 0) + gain; CS.myProgress.train = gain;
+    CS.trainPts = (CS.trainPts || 0) + gain; CS.myProgress.train = gain + (goalRes ? goalRes.done : 0); CS.myProgress.goals = goalRes;
   }
   allRiders().forEach(r => { delete r._pos; delete r._cls; });
   // pembalap yang paling berkembang (ditampilkan di layar transfer)
@@ -1037,6 +1042,7 @@ function renderTransferScreen() {
       ⭐ <b>${esc(me.name)}</b> #${me.number} · ${age} tahun · <b>${CLASSES[myCls].label}</b> · ${myTeam.name}<br>
       Rating pembalap: <b>${p.old}</b> → <b>${me.skill}</b> ${deltaHtml(me.skill - p.old)}${retireHint}
       <br>📝 Kontrak: <b>${me.contract >= CS.year + 1 ? `s/d ${me.contract}` : 'habis'}</b> <small>— tim lain hanya bisa merekrut Anda saat kontrak habis (kecuali promosi kelas untuk pembalap 3 besar).</small>
+      ${p.goals ? `<br>🎯 Target tim: <b>${p.goals.done}/${p.goals.total}</b> tercapai` : ''}
       ${p.train ? `<br>🏋️ +${p.train} poin latihan · total <b>${CS.trainPts || 0}</b> belum dipakai <button class="btn-train-open" onclick="openTraining()">LATIHAN</button>` : ''}
     </div></div>`;
 
@@ -1115,6 +1121,7 @@ function startNewSeason() {
   });
   CS.phase = 'season'; CS.news = null; CS.offers = null; CS.myProgress = null;
   VIEW_CLS = isWatch() ? 'motogp' : playerCls();
+  checkClassAchievements();
   saveGame();
   renderChampionshipScreen();
 }
