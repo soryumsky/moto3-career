@@ -253,7 +253,7 @@ const AUDIO = (() => {
       target = 0.22 + e.thr * 0.6;
       e.rpm += (target - e.rpm) * Math.min(1, dtReal * 9);
       e.gear = 1;
-    } else if (fol.finished || RS.speed === 0) {    // finis / pause: kembali idle
+    } else if (fol.finished || fol.waiting || RS.speed === 0) {    // finis / pause: kembali idle
       e.thr = 0; e.rpm += (0.2 - e.rpm) * Math.min(1, dtReal * 2);
       vol *= fol.finished ? Math.max(0.15, 1 - (RS.t - fol.finishT) / 6) : 0.4;
     } else {
@@ -284,7 +284,7 @@ const AUDIO = (() => {
 
     // rombongan: makin ramai bila banyak motor dekat pembalap yang diikuti
     let near = 0;
-    if (RS.started) RS.riders.forEach(r => { if (r !== fol && !r.crashed && !r.finished && Math.abs(r.d - fol.d) < 0.035) near++; });
+    if (RS.started) RS.riders.forEach(r => { if (r !== fol && !r.crashed && !r.finished && !r.waiting && Math.abs(r.d - fol.d) < 0.035) near++; });
     const packVol = RS.speed === 0 ? 0.02 : 0.05 + Math.min(1, near / 5) * 0.12 + e.startBoost * 0.2 + (RS.started ? 0 : 0.06);
     e.packOut.gain.setTargetAtTime(packVol, t, 0.3);
     e.pack.forEach(p => {
@@ -360,11 +360,27 @@ const AUDIO = (() => {
   });
   document.addEventListener('DOMContentLoaded', refreshUI);
 
+  // ── suara hujan: noise yang difilter, kerasnya mengikuti intensitas hujan ──
+  let rain = null;
+  function setRain(level) {
+    if (!ctx || !unlocked) return;
+    if (level <= 0.01) { if (rain) { const r = rain; rain = null; r.g.gain.setTargetAtTime(0.0001, now(), 0.3); setTimeout(() => { try { r.src.stop(); } catch { /* */ } }, 1500); } return; }
+    if (!rain) {
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
+      const g = ctx.createGain(); g.gain.value = 0.0001;
+      src.connect(hp).connect(lp).connect(g).connect(sfxBus); src.start();
+      rain = { src, g };
+    }
+    rain.g.gain.setTargetAtTime(0.05 + level * 0.11, now(), 0.4);
+  }
+
   return {
-    play, refreshUI,
-    onScreen(id) { screen = id; if (id !== 'race-screen') engineStop(); applyVolumes(); },
+    play, refreshUI, setRain,
+    onScreen(id) { screen = id; if (id !== 'race-screen') { engineStop(); setRain(0); } applyVolumes(); },
     raceStart(cls) { if (ctx) engineStart(cls); },
-    raceStop() { engineStop(); },
+    raceStop() { engineStop(); setRain(0); },
     update: engineUpdate,
     _debug: () => eng && { rpm: +eng.rpm.toFixed(2), gear: eng.gear, thr: +eng.thr.toFixed(2), ctx: ctx.state },
   };

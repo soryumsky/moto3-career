@@ -31,6 +31,7 @@ const SCREEN_IDS = ['home-screen', 'setup-screen', 'race-screen', 'championship-
 function showScreen(id) {
   SCREEN_IDS.forEach(s => { const el = document.getElementById(s); el.classList.remove('active'); el.style.display = 'none'; });
   const t = document.getElementById(id); t.style.display = 'flex'; t.classList.add('active');
+  document.querySelectorAll('.rc-overlay').forEach(m => m.classList.add('hidden'));   // tutup popup yang masih terbuka
   if (typeof AUDIO !== 'undefined') AUDIO.onScreen(id);
 }
 
@@ -183,6 +184,8 @@ function stopRaceLoop() { RS.running = false; cancelAnimationFrame(RS.raf); AUDI
 function startRound(cls) {
   const round = CS.currentRound;
   const circuit = CIRCUITS[round];
+  stopRaceLoop();
+  RS.session = 'race';
   RS.cls = cls || (isWatch() ? 'motogp' : playerCls());
   const lapReal = circuit.realLap * CLASSES[RS.cls].lapFactor;
   RS.round = round; RS.circuit = circuit; RS.laps = lapsFor(RS.cls, round);
@@ -192,23 +195,21 @@ function startRound(cls) {
   RS.lapCount = {};   // berapa pembalap sudah melewati garis di lap ke-n (untuk grafik posisi)
   RS.passCooldown = {}; RS.focus = false; RS.followId = null; RS.lastFollowId = null; RS.view = { x: 0, y: 0, w: 1000, h: 600 };
 
-  // ── Qualifying ──
-  const quali = C(RS.cls).riders.map(r => {
-    const perf = perfOf(r);
-    const lap = lapReal * (1 + (95 - perf) * PERF_K + gauss() * 0.0028);
-    return { id: r.id, time: lap };
-  }).sort((a, b) => a.time - b.time);
+  // ── Qualifying: hasil sesi yang ditonton, atau simulasi otomatis ──
+  const Q = qualiFor(RS.cls, round), quali = Q.list;
+  RS.qualiWatched = Q.watched;
 
   // ── Race riders ──
   RS.riders = quali.map((q, gi) => {
     const r = riderOf(q.id);
-    const perf = perfOf(r);
+    const setup = r.isPlayer ? playerSetup() : aiSetup(circuitProfile(round));
+    const perf = racePerf(r, round, { setup });
     const form = gauss() * 2.0;                       // performa hari ini (form)
     const lapSim = SIM_LAP * (1 + (95 - perf - form) * PERF_K);
     const row = Math.floor(gi / 3), col = gi % 3;
     return {
       id: r.id, name: r.name, number: r.number, teamId: r.teamId, isPlayer: r.isPlayer, skill: r.skill,
-      grid: gi + 1, qualTime: q.time,
+      grid: gi + 1, qualTime: q.time, attr: ensureAttrs(r), setup, form,
       baseV: 1 / lapSim, noise: 0, lane: (col - 1) * 0.9, laneT: (col - 1) * 0.9,
       d: -(row * 0.011 + col * 0.0035 + 0.003),
       reaction: rand(0.05, 0.45) - (r.skill - 75) * 0.006,
@@ -223,6 +224,9 @@ function startRound(cls) {
     };
   });
   RS.order = RS.riders.map(r => r.id);
+  const rival = RS.riders.some(r => r.isPlayer) ? playerRival() : null;
+  RS.rivalId = rival && RS.riders.some(r => r.id === rival.id) ? rival.id : null;
+  replayReset();
 
   // ── UI ──
   showScreen('race-screen');
@@ -232,6 +236,7 @@ function startRound(cls) {
   document.getElementById('race-total').textContent = TOTAL_ROUNDS;
   document.getElementById('race-laps-total').textContent = RS.laps;
   document.getElementById('race-lap').textContent = 0;
+  setSessionHeader(false);
   document.getElementById('race-log').innerHTML = '';
   const hasPlayer = RS.riders.some(r => r.isPlayer);
   document.getElementById('strat-bar').classList.toggle('hidden', !hasPlayer);
@@ -242,19 +247,29 @@ function startRound(cls) {
   buildTrackSVG(round);
   buildTower();
   buildStrategyBar();
+  weatherInit();
   renderFrame(true);
   updateTower(); updateMeCard();
   document.getElementById('race-clock').textContent = '0:00.0';
-  showQualifying(quali);
+  showQualifying(quali, 'race');
 }
 
 function circuitTraits(c) {
   const lvl = (v, lo, hi) => v >= hi ? 'tinggi' : v <= lo ? 'rendah' : 'normal';
-  return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span></div>`;
+  const P = circuitProfile(CIRCUITS.indexOf(c));
+  return `<div class="circuit-traits"><b>“${c.nick}”</b> — ${c.desc}<span>🛞 Keausan ban: ${lvl(c.wear, 0.92, 1.12)}</span><span>⚔️ Menyalip: ${c.pass >= 1.15 ? 'mudah' : c.pass <= 0.88 ? 'sulit' : 'normal'}</span><span>🛣️ ${profileText(P)}</span></div>`;
 }
 
-function showQualifying(quali) {
+// mode 'race' = sebelum balapan (pilih strategi, ke grid) · 'session' = akhir sesi kualifikasi yang ditonton
+function showQualifying(quali, mode = 'race') {
   const circuit = RS.circuit;
+  const session = mode === 'session';
+  const canRace = isWatch() || RS.cls === playerCls();
+  document.querySelector('#qual-overlay .finish-title').textContent = session ? `HASIL KUALIFIKASI ${CLASSES[RS.cls].label.toUpperCase()}` : 'GRID START';
+  const go = document.getElementById('qual-go-btn');
+  go.classList.toggle('hidden', session && !canRace);
+  go.innerHTML = session ? `🏁 KE BALAPAN ${CLASSES[RS.cls].label.toUpperCase()}` : '🏁 KE GRID START';
+  document.getElementById('qual-back-btn').classList.toggle('hidden', !session);
   document.getElementById('qual-circuit').innerHTML = `Ronde ${RS.round + 1} — ${circuit.name} (${circuit.country})${circuitTraits(circuit)}`;
   const list = document.getElementById('qual-list');
   list.innerHTML = '';
@@ -268,18 +283,19 @@ function showQualifying(quali) {
       <div class="res-pos ${i < 3 ? 'pos-' + (i + 1) : ''}">${i + 1}</div>
       <div class="res-num" style="background:${team.color};color:${textOn(team.color)}">${r.number}</div>
       <div class="res-name">${esc(r.name)}${r.isPlayer ? ' <span class="me-tag">ANDA</span>' : ''}<small>${team.name}</small></div>
-      <div class="res-time">${fmtTime(q.time)}</div>
+      <div class="res-time">${q.noTime ? '<span class="tw-dim">tanpa waktu</span>' : fmtTime(q.time)}</div>
       <div class="res-gap">${i === 0 ? (`<span class="pole-tag">POLE</span>`) : '+' + (q.time - poleT).toFixed(3)}</div>`;
     list.appendChild(row);
   });
   const myIdx = quali.findIndex(q => riderOf(q.id).isPlayer);
   const pole = riderOf(quali[0].id);
-  document.getElementById('qual-my-summary').innerHTML = myIdx >= 0
-    ? `⭐ Anda start dari <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1}`
-    : `📺 ${CLASSES[RS.cls].label} · Pole position: <b>${esc(pole.name)}</b> (${teamOf(pole.teamId).name}) · Pilih pembalap yang ingin diikuti lewat menu 🎯 atau ketuk namanya di live timing.`;
+  const src = session ? '' : RS.qualiWatched ? ' <small class="tw-dim">(dari sesi kualifikasi yang Anda tonton)</small>' : ' <small class="tw-dim">(kualifikasi disimulasikan)</small>';
+  document.getElementById('qual-my-summary').innerHTML = (myIdx >= 0
+    ? `⭐ Anda ${session ? 'kualifikasi' : 'start dari'} <b>P${myIdx + 1}</b> · Baris ${Math.floor(myIdx / 3) + 1} · Pole: <b>${esc(pole.name)}</b>`
+    : `${session ? '⏱' : '📺'} ${CLASSES[RS.cls].label} · Pole position: <b>${esc(pole.name)}</b> (${teamOf(pole.teamId).name})${session ? '' : ' · Pilih pembalap yang ingin diikuti lewat menu 🎯 atau ketuk namanya di live timing.'}`) + src;
   const qs = document.getElementById('qual-strat');
-  qs.classList.toggle('hidden', myIdx < 0);
-  if (myIdx >= 0) buildStrategyPicker();
+  qs.classList.toggle('hidden', myIdx < 0 || session);
+  if (myIdx >= 0 && !session) buildStrategyPicker();
   document.getElementById('qual-overlay').classList.remove('hidden');
 }
 
@@ -391,7 +407,7 @@ function buildTower() {
   RS.riders.forEach(rr => {
     const team = teamOf(rr.teamId);
     const row = document.createElement('div');
-    row.className = 'tw-row' + (rr.isPlayer ? ' tw-me' : '');
+    row.className = 'tw-row' + (rr.isPlayer ? ' tw-me' : '') + (RS.session !== 'quali' && rr.id === RS.rivalId ? ' tw-rival' : '');
     row.onclick = () => setFollow(RS.followId === rr.id ? null : rr.id);
     row.id = `tw-${rr.id}`;
     row.innerHTML = `
@@ -413,6 +429,7 @@ function gapSeconds(rr, ref) {
 }
 
 function updateTower() {
+  if (RS.session === 'quali') return updateTowerQuali();
   const leader = riderRS(RS.order[0]);
   RS.order.forEach((id, i) => {
     const rr = riderRS(id);
@@ -435,8 +452,10 @@ function updateTower() {
     else chg.innerHTML = delta > 0 ? `<span class="pos-gain">▲${delta}</span>` : delta < 0 ? `<span class="pos-loss">▼${-delta}</span>` : '<span class="pos-same">–</span>';
     // ikon strategi (Normal tidak ditampilkan) + peringatan ban
     const st = row.querySelector('.tw-strat');
-    const icon = !RS.started || rr.crashed || rr.finished ? '' : (rr.tyre < TYRE_LOW ? '⚠️' : rr.strat !== 'normal' ? STRATEGIES[rr.strat].icon : '');
-    if (st.textContent !== icon) { st.textContent = icon; st.title = icon ? (rr.tyre < TYRE_LOW ? `Ban ${Math.round(rr.tyre)}%` : STRATEGIES[rr.strat].label) : ''; }
+    const mixed = RS.W && (RS.W.type === 'rain' || RS.W.type === 'drying');
+    const icon = !RS.started || rr.crashed || rr.finished ? '' : rr.inPit > 0 ? '🔧' : rr.tyre < TYRE_LOW ? '⚠️'
+      : mixed && rr.tyreType === 'rain' ? '🌧️' : rr.strat !== 'normal' ? STRATEGIES[rr.strat].icon : '';
+    if (st.textContent !== icon) { st.textContent = icon; st.title = icon === '🔧' ? 'Di pit lane' : icon === '🌧️' ? 'Motor ban hujan' : icon ? (rr.tyre < TYRE_LOW ? `Ban ${Math.round(rr.tyre)}%` : STRATEGIES[rr.strat].label) : ''; }
     row.classList.toggle('tw-out', rr.crashed);
     row.classList.toggle('tw-fin', rr.finished);
     if (rr.flash > 0) { row.classList.add(rr.flashUp ? 'flash-up' : 'flash-down'); }
@@ -475,6 +494,7 @@ function setFollow(id) {
 function updateMeCard() {
   const me = cardRider();
   if (!me) return;
+  if (RS.session === 'quali') return updateMeCardQuali(me);
   const team = teamOf(me.teamId);
   const idx = RS.order.indexOf(me.id);
   const ahead = idx > 0 ? riderRS(RS.order[idx - 1]) : null;
@@ -516,7 +536,7 @@ function addLog(msg, type = '') {
   const e = document.createElement('div');
   e.className = `log-entry ${type}`;
   const lap = Math.max(0, Math.min(RS.laps, Math.floor(riderRS(RS.order[0])?.d ?? 0) + 1));
-  e.innerHTML = `<span class="log-lap">L${RS.started ? lap : 0}</span> ${msg}`;
+  e.innerHTML = `<span class="log-lap">${RS.session === 'quali' ? 'Q' : 'L' + (RS.started ? lap : 0)}</span> ${msg}`;
   log.insertBefore(e, log.firstChild);
   while (log.children.length > 80) log.removeChild(log.lastChild);
 }
@@ -568,7 +588,8 @@ function loop(ts) {
   RS.lastTs = ts;
   if (RS.started && !RS.done && RS.speed > 0) {
     let simDt = dtReal * RS.speed;
-    while (simDt > 1e-6) { const st = Math.min(SUBSTEP, simDt); simStep(st, true); simDt -= st; if (RS.done) break; }
+    const step = RS.session === 'quali' ? qualiStep : simStep;
+    while (simDt > 1e-6) { const st = Math.min(SUBSTEP, simDt); step(st, true); simDt -= st; if (RS.done) break; }
   }
   renderFrame(false, dtReal);
   AUDIO.update(dtReal);
@@ -581,8 +602,9 @@ function simStep(dt, verbose) {
   RS.t += dt;
   const T = RS.t;
   const raceDur = RS.laps * SIM_LAP;
-  // urutan berdasarkan jarak (untuk blocking & slipstream)
-  const active = RS.riders.filter(r => !r.crashed && !r.finished).sort((a, b) => b.d - a.d);
+  weatherStep(dt, verbose);
+  // urutan berdasarkan jarak (untuk blocking & slipstream); pembalap di pit lane tidak ikut
+  const active = RS.riders.filter(r => !r.crashed && !r.finished && !(r.inPit > 0)).sort((a, b) => b.d - a.d);
 
   for (let i = 0; i < active.length; i++) {
     const r = active[i];
@@ -591,7 +613,8 @@ function simStep(dt, verbose) {
     let v = r.baseV * (1 + r.noise);
     if (!r.isPlayer && T >= r.nextDecide) aiDecide(r, i > 0 ? active[i - 1] : null, active[i + 1] || null, T, verbose);
     const S = stratOf(r);
-    v *= 1 + (S.pace - tyrePenalty(r)) * PERF_K;
+    v *= (1 + (S.pace - tyrePenalty(r)) * PERF_K) * gripFactor(r);
+    const risk = wetRisk(r);
 
     // start: reaksi + akselerasi
     if (T < r.reaction) v = 0;
@@ -599,7 +622,7 @@ function simStep(dt, verbose) {
 
     // kesalahan kecil (melebar)
     if (r.mistakeT > 0) { r.mistakeT -= dt; v *= 0.55; }
-    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.tyre < 15 ? 1.6 : 1) / raceDur * dt) {
+    else if (T > 4 && Math.random() < r.mistakeRate * S.mistake * (r.tyre < 15 ? 1.6 : 1) * (1 + RS.wet) / raceDur * dt) {
       r.mistakeT = rand(0.5, 1.4);
       if (verbose && (r.isPlayer || r.rank <= 6)) addLog(`😬 ${nm(r)} melebar di tikungan, kehilangan waktu!`, 'log-warn');
     }
@@ -613,12 +636,13 @@ function simStep(dt, verbose) {
         const vAhead = ahead.baseV * (1 + ahead.noise) * (ahead.mistakeT > 0 ? 0.55 : 1);
         if (v > vAhead && r.passing <= 0) {
           // coba menyalip
-          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend * (RS.circuit.pass || 1);
+          const rate = clamp(0.35 + (r.skill - ahead.skill) * 0.04 + (v / vAhead - 1) * 60, 0.08, 2.2) * S.attack / stratOf(ahead).defend * (RS.circuit.pass || 1)
+            * (1 + (r.attr?.overtake || 0) * 0.05);         // atribut menyalip
           if (Math.random() < rate * dt) r.passing = 1.2;
           else v = Math.min(v, vAhead * 1.0004);          // tertahan di belakang — duel!
         }
         // risiko crash saat bertarung ketat
-        if (Math.random() < r.crashRate * S.crash / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
+        if (Math.random() < r.crashRate * S.crash * risk / raceDur * dt * 1.5) { crashRider(r, verbose); continue; }
       }
     }
     // tidak boleh "menembus" motor di depan kecuali sedang menyalip
@@ -629,7 +653,7 @@ function simStep(dt, verbose) {
     if (r.passing > 0) r.passing -= dt;
 
     // crash acak
-    if (T > 3 && Math.random() < r.crashRate * S.crash / raceDur * dt) { crashRider(r, verbose); continue; }
+    if (T > 3 && Math.random() < r.crashRate * S.crash * risk / raceDur * dt) { crashRider(r, verbose); continue; }
 
     // lane drift supaya rombongan tidak menumpuk satu titik
     if (Math.random() < dt * 0.5) r.laneT = rand(-1.2, 1.2);
@@ -640,17 +664,22 @@ function simStep(dt, verbose) {
     if (r.d > 0) wearTyre(r, v * dt, verbose);
     const newLap = Math.floor(r.d);
     if (newLap > prevLap && newLap >= 1) {
-      const lt = T - r.lapStart;
-      r.lapStart = T; r.lapsDone = newLap;
+      const tx = T - (r.d - newLap) / Math.max(v, 1e-6);   // saat tepat melewati garis (interpolasi)
+      const lt = tx - r.lapStart;
+      r.lapStart = tx; r.lapsDone = newLap;
       RS.lapCount[newLap] = (RS.lapCount[newLap] || 0) + 1;
       (r.lapPos = r.lapPos || [])[newLap] = RS.lapCount[newLap];   // posisi saat melewati garis lap ini
       r.lastLap = lt;
       if (lt < r.bestLap) r.bestLap = lt;
       if (newLap >= 2 && lt < RS.fastest.time) {
         RS.fastest = { time: lt, id: r.id };
+        if (verbose && T > SIM_LAP * 2.5 && checkLapRecord('race', RS.round, RS.cls, lt * RS.scale, r.id)) {
+          addLog(`🏅 <b>REKOR LAP BARU</b> di ${RS.circuit.name}: ${nm(r)} ${fmtTime(lt * RS.scale)}!`, 'log-purple'); AUDIO.play('bell');
+        }
         if (verbose && T > SIM_LAP * 2.5) addLog(`🟣 Lap tercepat: ${nm(r)} ${fmtTime(lt * RS.scale)}`, 'log-purple');
       }
       if (newLap >= RS.laps) finishRider(r, verbose);
+      else maybeEnterPit(r, verbose);
     }
     if (newLap === 0 && prevLap < 0) r.lapStart = T; // melewati garis start pertama kali
   }
@@ -681,10 +710,14 @@ function simStep(dt, verbose) {
         const key = a.id + '-' + b.id;
         if (verbose && (i < 5 || a.isPlayer || b.isPlayer) && (!RS.passCooldown[key] || T - RS.passCooldown[key] > 6)) {
           RS.passCooldown[key] = T; RS.passCooldown[b.id + '-' + a.id] = T;
+          const vsRival = (a.isPlayer && b.id === RS.rivalId) || (b.isPlayer && a.id === RS.rivalId);
           const msg = i === 0 ? `🏆 ${nm(a)} merebut <b>pimpinan</b> dari ${nm(b)}!`
-            : `⚔️ ${nm(a)} menyalip ${nm(b)} untuk <b>P${i + 1}</b>`;
+            : `⚔️ ${nm(a)} menyalip ${nm(b)} untuk <b>P${i + 1}</b>` + (vsRival ? (a.isPlayer ? ' — <b>rival Anda tertinggal!</b>' : ' — <b>rival Anda lewat!</b>') : '');
           if ([a.id, b.id].includes(RS.followId) || a.isPlayer || b.isPlayer) AUDIO.play('whoosh');
           addLog(msg, a.isPlayer ? 'log-me' : b.isPlayer ? 'log-me-lost' : (i === 0 ? 'log-finish' : ''));
+          if (i === 0) addMoment('lead', `🏆 ${esc(surname(a.name))} merebut pimpinan dari ${esc(surname(b.name))}`, [a.id, b.id]);
+          else if (i < 3 || ((a.isPlayer || b.isPlayer) && vsRival))
+            addMoment('duel', `⚔️ ${esc(surname(a.name))} menyalip ${esc(surname(b.name))} untuk P${i + 1}`, [a.isPlayer || a.id === RS.followId ? a.id : b.id, b.id]);
         }
       }
     }
@@ -696,9 +729,10 @@ function simStep(dt, verbose) {
     RS.lastLapAnnounced = RS.laps; addLog('🔔 <b>LAP TERAKHIR!</b>', 'log-lap'); AUDIO.play('bell');
   }
 
+  recordStep();
   // selesai?
   if (RS.riders.every(r => r.finished || r.crashed)) {
-    RS.done = true;
+    RS.done = true; snapshot();
     if (verbose) setTimeout(() => { if (RS.running) onRaceFinished(); }, 1500);
   }
 }
@@ -708,7 +742,7 @@ function simStep(dt, verbose) {
 // ─────────────────────────────────────────────────────────────
 function wearTyre(r, dist, verbose) {
   const S = stratOf(r);
-  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1));
+  r.tyre = Math.max(0, r.tyre - dist / RS.laps * 100 * S.wear * (RS.circuit.wear || 1) * (1 - (r.attr?.tyre || 0) * 0.04) * wetWear(r));
   r.stratLaps[r.strat] = (r.stratLaps[r.strat] || 0) + dist;
   if (!verbose || !r.isPlayer) return;
   if (r.tyre < TYRE_LOW && r.tyreWarn < 1) { r.tyreWarn = 1; addLog('⚠️ Ban Anda mulai <b>kehilangan grip</b> — pertimbangkan strategi lain.', 'log-warn'); showToast('⚠️ Ban mulai habis!'); AUDIO.play('warn'); }
@@ -775,6 +809,25 @@ function buildStrategyPicker() {
     setStrategy(b.dataset.strat, false);
     box.querySelectorAll('.strat-card').forEach(x => x.classList.toggle('active', x === b));
   });
+  // setelan motor
+  const setupBox = document.createElement('div');
+  setupBox.className = 'setup-pick';
+  setupBox.innerHTML = `<div class="strat-pick-title">🔧 SETELAN MOTOR <span>— ${profileText(circuitProfile(RS.round))}</span></div>
+    <div class="setup-cards">${Object.entries(SETUPS).map(([id, S]) => `<button class="setup-card ${me.setup === id ? 'active' : ''}" data-setup="${id}">
+      <b>${S.icon} ${S.label}</b><small>${S.desc}</small></button>`).join('')}</div>`;
+  box.appendChild(setupBox);
+  setupBox.querySelectorAll('.setup-card').forEach(b => b.onclick = () => {
+    CS.setup = b.dataset.setup; me.setup = CS.setup;
+    const perf = racePerf(riderOf(me.id), RS.round, { setup: me.setup });
+    me.baseV = 1 / (SIM_LAP * (1 + (95 - perf - me.form) * PERF_K));
+    setupBox.querySelectorAll('.setup-card').forEach(x => x.classList.toggle('active', x === b));
+  });
+}
+
+function profileText(P) {
+  const str = P.straight > 0.6 ? 'banyak lurus panjang' : P.straight < 0.4 ? 'sedikit lurus, berliku' : 'lurus & tikungan seimbang';
+  const brk = P.brake > 0.55 ? 'pengereman keras' : P.brake < 0.3 ? 'tikungan mengalir' : 'tikungan campuran';
+  return `${str} · ${brk}`;
 }
 
 function buildStrategyBar() {
@@ -806,6 +859,7 @@ function crashRider(r, verbose) {
   r.crashed = true; r.crashT = RS.t;
   if (verbose) {
     AUDIO.play('crash', r.isPlayer || r.id === RS.followId);
+    addMoment('crash', `💥 ${esc(surname(r.name))} crash${r.rank ? ` dari P${r.rank}` : ''}`, [r.id]);
     addLog(`💥 ${nm(r)} <b>CRASH!</b> Balapan selesai baginya.`, 'log-crash');
     const p = trackPoint(r.d, r.lane);
     const svg = document.getElementById('track-svg');
@@ -823,7 +877,7 @@ function finishRider(r, verbose) {
   RS.finishedCount++;
   if (RS.finishedCount === 1) {
     RS.winnerTime = RS.t;
-    if (verbose) { addLog(`🏁 ${nm(r)} <b>MEMENANGKAN</b> balapan!`, 'log-finish'); AUDIO.play('finish'); }
+    if (verbose) { addLog(`🏁 ${nm(r)} <b>MEMENANGKAN</b> balapan!`, 'log-finish'); AUDIO.play('finish'); addMoment('finish', `🏁 ${esc(surname(r.name))} melintasi garis finis sebagai pemenang`, [r.id]); }
   } else if (verbose && r.isPlayer) {
     addLog(`🏁 ${nm(r)} finis di posisi <b>P${RS.finishedCount}</b>`, 'log-me');
   }
@@ -837,6 +891,7 @@ function renderFrame(force, dtReal = 0.016) {
     const g = document.getElementById(`rider-${r.id}`);
     if (!g) return;
     if (r.crashed) { g.style.opacity = '0'; return; }
+    if (RS.session === 'quali') g.style.opacity = r.waiting || (r.finished && RS.t - r.finishT > 1) ? '0' : '';
     if (r.finished && RS.t - r.finishT > 2.5) { g.style.opacity = '0.25'; }
     const p = trackPoint(r.finished ? r.d + (RS.t - r.finishT) * r.baseV * 0.4 : r.d, r.lane);
     g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
@@ -869,6 +924,7 @@ function renderFrame(force, dtReal = 0.016) {
 // ─────────────────────────────────────────────────────────────
 function skipRace() {
   if (RS.done) return;
+  if (RS.session === 'quali') { skipQuali(); return; }
   if (!RS.started) { RS.started = true; document.getElementById('start-lights').classList.add('hidden'); }
   let guard = 0;
   AUDIO.raceStop();
@@ -886,8 +942,10 @@ function onRaceFinished() {
   const dnfs = RS.order.map(riderRS).filter(r => r.crashed);
   const gridOf = {}; RS.riders.forEach(r => { gridOf[r.id] = r.grid; });
   awardRace(RS.cls, RS.round, finishers.map(r => r.id), dnfs.map(r => r.id), gridOf, RS.fastest.id);
+  if (RS.fastest.id != null) checkLapRecord('race', RS.round, RS.cls, RS.fastest.time * RS.scale, RS.fastest.id);
+  if (RS.riders.some(r => r.isPlayer)) checkRaceAchievements(RS.cls, RS.round, finishers, RS.fastest.id);
   CLASS_IDS.filter(c => c !== RS.cls).forEach(c => quickRace(c, RS.round)); // kelas lain di latar belakang
-  CS.currentRound++;
+  finishRoundBookkeeping(RS.round);
   saveGame();
   showResult(finishers, dnfs);
 }
@@ -917,6 +975,11 @@ function showResult(finishers, dnfs) {
     : `${tag} ${esc(me.name)}: finis <b>P${myPos + 1}</b> dari start P${me.grid} ${deltaHtml(me.grid - (myPos + 1))} · +${POINTS[myPos] || 0} poin · Klasemen <b>P${champPos}</b> (${myR.pts} poin)`;
   const used = Object.entries(me.stratLaps || {}).filter(([, d]) => d > 0.05);
   const tot = used.reduce((t, [, d]) => t + d, 0);
+  if (me.isPlayer && RS.rivalId) {
+    const rv = riderOf(RS.rivalId), o = h2h(myR, rv), rp = finishers.findIndex(x => x.id === RS.rivalId);
+    document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">⚔️ Rival ${esc(surname(rv.name))}: ${rp < 0 ? 'DNF' : 'P' + (rp + 1)} · head-to-head musim ini <b>${o.a}–${o.b}</b> · poin ${o.ptsA}–${o.ptsB}</div>`;
+  }
+  document.getElementById('result-my-summary').innerHTML += injuryNewsHtml(RS.round, RS.cls);
   if (tot > 0) document.getElementById('result-my-summary').innerHTML += `<div class="strat-recap">📻 Strategi: ${used.sort((a, b) => b[1] - a[1]).map(([id, d]) => `${STRATEGIES[id].icon} ${STRATEGIES[id].label} ${Math.round(d / tot * 100)}%`).join(' · ')} · 🛞 ban tersisa <b>${Math.round(me.tyre)}%</b></div>`;
   // list
   const list = document.getElementById('result-list'); list.innerHTML = '';
@@ -956,9 +1019,11 @@ function showResult(finishers, dnfs) {
 //  GRAFIK POSISI PER LAP (layar hasil)
 // ─────────────────────────────────────────────────────────────
 function setResultTab(tab) {
-  document.querySelectorAll('.res-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('#result-overlay .res-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('result-list').classList.toggle('hidden', tab !== 'list');
   document.getElementById('result-chart').classList.toggle('hidden', tab !== 'chart');
+  document.getElementById('result-moments').classList.toggle('hidden', tab !== 'moments');
+  if (tab === 'moments') renderMoments();
 }
 
 function buildLapChart(finishers, dnfs) {
@@ -1036,14 +1101,21 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('skip-btn').onclick = () => { if (RS.running && !RS.done && confirm('Lewati sisa balapan dan langsung ke hasil?')) skipRace(); };
   document.getElementById('follow-select').onchange = (e) => setFollow(e.target.value === '' ? null : Number(e.target.value));
   document.getElementById('gap-mode-btn').onclick = (e) => { RS.gapMode = RS.gapMode === 'gap' ? 'int' : 'gap'; e.currentTarget.textContent = RS.gapMode === 'gap' ? 'GAP' : 'INTERVAL'; updateTower(); };
-  document.getElementById('qual-go-btn').onclick = () => { document.getElementById('qual-overlay').classList.add('hidden'); runStartLights(); };
-  document.getElementById('exit-btn').onclick = () => {
-    if (confirm('Keluar ke klasemen? Balapan ini akan dibatalkan (hasil balapan sebelumnya tetap tersimpan).')) { stopRaceLoop(); renderChampionshipScreen(); }
+  document.getElementById('qual-go-btn').onclick = () => {
+    document.getElementById('qual-overlay').classList.add('hidden');
+    if (RS.session === 'quali') { VIEW_CLS = RS.cls; startRound(RS.cls); } else runStartLights();
   };
-  document.querySelectorAll('.res-tab').forEach(b => b.onclick = () => setResultTab(b.dataset.tab));
+  document.getElementById('qual-back-btn').onclick = () => { document.getElementById('qual-overlay').classList.add('hidden'); stopRaceLoop(); renderChampionshipScreen(); };
+  document.getElementById('exit-btn').onclick = () => {
+    const q = RS.session === 'quali';
+    if (confirm(q ? 'Keluar ke klasemen? Sesi kualifikasi ini dibatalkan (grid akan disimulasikan).' : 'Keluar ke klasemen? Balapan ini akan dibatalkan (hasil balapan sebelumnya tetap tersimpan).')) {
+      stopRaceLoop(); document.getElementById('qual-overlay').classList.add('hidden'); renderChampionshipScreen();
+    }
+  };
+  document.querySelectorAll('#result-overlay .res-tab').forEach(b => b.onclick = () => setResultTab(b.dataset.tab));
   document.getElementById('next-circuit-btn').onclick = () => {
     document.getElementById('result-overlay').classList.add('hidden');
-    if (CS.currentRound >= TOTAL_ROUNDS || isWatch()) renderChampionshipScreen(); else startRound();
+    if (CS.currentRound >= TOTAL_ROUNDS || isWatch() || playerInjured()) renderChampionshipScreen(); else startRound();
   };
   document.getElementById('view-champ-btn').onclick = () => { document.getElementById('result-overlay').classList.add('hidden'); renderChampionshipScreen(); };
   document.getElementById('champ-home-btn').onclick = renderHome;

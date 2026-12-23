@@ -40,7 +40,16 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
   Ban di bawah 30% kehilangan grip (makin lambat dan makin sering melebar). Kuncinya adalah **kapan** memakai tiap strategi, misalnya jaga ban dulu lalu agresif di lap-lap akhir.
 - **Kalender 2026: 22 seri** dengan urutan asli, dari Buriram sampai Valencia (termasuk Goiânia, Balaton Park, Brno, Red Bull Ring, Sepang dan Portimão). Tiap sirkuit punya ciri khas: bentuk lintasan berbeda (misalnya Motegi berbentuk angka 8 dengan jembatan, Red Bull Ring berbentuk segitiga, Balaton Park berbentuk lolipop, Portimão berbentuk petir), suasana berbeda (gurun malam Losail, laut di Mandalika, Misano & Phillip Island, hutan Sachsenring, landasan pesawat Silverstone), serta karakter balap sendiri: **keausan ban** dan **kemudahan menyalip**. Karakter sirkuit tampil di popup kualifikasi. Bentuk lintasan adalah desain fiktif, bukan peta asli.
 - **Panjang balapan**: Pendek (6 lap), Normal (10), Panjang (15), atau **Penuh**: jumlah lap asli per sirkuit dan per kelas (perkiraan, sekitar 14–30 lap; MotoGP paling panjang). Mode Penuh bisa memakan waktu 30–40 menit per balapan di kecepatan 1x.
-- Kualifikasi, 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
+- **Sesi kualifikasi yang bisa ditonton** untuk Moto3, Moto2 atau MotoGP, di mode karier maupun menonton. Pembalap keluar pit bergiliran: 1 out lap, 2 lap cepat, lalu kembali ke pit. Live timing diurutkan dari waktu terbaik, dengan pole sementara, lap yang rusak, dan crash. Hasilnya menjadi grid balapan. Kelas yang kualifikasinya tidak ditonton disimulasikan otomatis.
+- 5 lampu start, kecepatan 1x / 2x / 4x / 8x, pause, dan lewati ke hasil.
+- **Atribut pembalap**: pengereman, menikung, menyalip, manajemen ban, dan trek basah. Pengaruhnya tergantung karakter sirkuit (banyak lurus atau berliku, pengereman keras atau tikungan mengalir). Di mode karier Anda mendapat **poin latihan** tiap akhir musim (🏋️ LATIHAN) dan memilih **setelan motor** sebelum balapan: ⚡ Top speed, ⚖️ Seimbang, atau 🌀 Handling. Tim AI memilih setelannya sendiri.
+- **Cuaca**: tiap sirkuit punya peluang hujan sendiri. Balapan bisa kering, basah, hujan turun di tengah balapan, atau trek mengering. Saat cuaca berubah, bendera putih dikibarkan (**flag-to-flag**): pembalap masuk pit dan ganti motor (ban slick ↔ ban hujan). Di mode karier gunakan tombol **🔧 Pit**. Ada efek hujan, trek basah, suara hujan, dan prakiraan cuaca di layar klasemen.
+- **Cedera & pembalap pengganti**: crash bisa membuat pembalap absen 1–6 ronde dan digantikan pembalap tes. Bila Anda cedera, lewati ronde atau tonton kelas Anda tanpa Anda.
+- **Rival & head-to-head**: di mode karier Anda punya rival tiap musim (ditandai ⚔️ di live timing). Layar klasemen menampilkan perebutan gelar, dan profil pembalap bisa dibandingkan head-to-head dengan pembalap lain.
+- **Kontrak multi-tahun**: tim hanya bisa merekrut pembalap yang kontraknya habis, kecuali promosi kelas lewat klausul pelepasan untuk pembalap 3 besar. Tawaran untuk Anda mencantumkan lama kontrak, dan tim Anda menawarkan perpanjangan.
+- **🏛️ Rekor & Hall of Fame**: rekor lap balapan & kualifikasi per sirkuit dan kelas, statistik sepanjang masa (gelar, kemenangan, podium, pole, poin, start), dan Hall of Fame bagi pembalap pensiun dengan gelar atau ≥ 10 kemenangan.
+- **🎯 Target tim & 🏅 pencapaian** (khusus mode karier): 3 target tiap musim (tiap target tercapai = +1 poin latihan) dan 21 pencapaian, seperti hattrick, comeback, raja hujan, dan triple crown.
+- **🎬 Replay momen penting**: start, crash, pergantian pimpinan, duel podium, hujan turun, dan kemenangan bisa diputar ulang dalam gerak lambat dari layar hasil.
 - Live timing yang bergerak sesuai posisi, komentar live, dan **ikuti pembalap**: pilih pembalap mana pun di menu 🎯 atau ketuk namanya di live timing. Kamera mengikuti pembalap itu, dan panel bawah menampilkan posisi, lawan di depan/belakang, strategi, dan kondisi bannya.
 - **Umur & perkembangan**: skill naik di usia muda, stabil di usia puncak, dan menurun setelah 31 tahun.
 - **Akhir musim**:
@@ -65,6 +74,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | 1 / 2 / 3 / 4 | Kecepatan 1x / 2x / 4x / 8x |
 | F | Ikuti pembalap (pemain/terakhir dipilih) / kamera penuh |
 | Q / W / E / R | Strategi Aman / Jaga Ban / Normal / Agresif |
+| P | Masuk pit ganti motor (saat cuaca berubah) |
 | M | Matikan / nyalakan semua suara |
 
 ## Struktur file
@@ -73,7 +83,12 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | `data.js` | Tim, pembalap, kalender, dan bank nama rookie |
 | `script.js` | Mesin balapan: lintasan, simulasi, live timing |
 | `career.js` | Karier: kelas, klasemen, akhir musim, transfer, pensiun |
-| `audio.js` | Musik latar, suara motor, dan efek suara (Web Audio, tanpa file audio) |
+| `audio.js` | Musik latar, suara motor, suara hujan, dan efek suara (Web Audio, tanpa file audio) |
+| `quali.js` | Sesi kualifikasi yang bisa ditonton |
+| `weather.js` | Cuaca, trek basah, dan pit flag-to-flag |
+| `records.js` | Rekor lap, statistik sepanjang masa, dan Hall of Fame |
+| `goals.js` | Target tim & pencapaian (mode karier) |
+| `replay.js` | Rekaman balapan & replay momen penting |
 | `style.css`, `race.css` | Tampilan (termasuk tata letak HP landscape) |
 | `pwa.js`, `sw.js`, `manifest.webmanifest`, `icons/` | Download/install ke layar utama, layar penuh, offline |
 

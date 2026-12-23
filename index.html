@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Road to MotoGP" />
-  <link rel="stylesheet" href="style.css?v=12" />
-  <link rel="stylesheet" href="race.css?v=12" />
+  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="stylesheet" href="race.css?v=13" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
 </head>
 <body>
@@ -148,6 +148,8 @@
           <span class="meta-sep">|</span>
           <span class="meta-item">Ronde <span id="race-round">1</span>/<span id="race-total">15</span></span>
           <span class="meta-sep">|</span>
+          <span class="meta-item session-tag hidden" id="session-tag">⏱ KUALIFIKASI</span>
+          <span class="meta-item wx-tag" id="weather-tag">☀️</span>
           <span class="meta-item lap-counter">LAP <span id="race-lap">0</span>/<span id="race-laps-total">10</span></span>
         </div>
       </div>
@@ -171,6 +173,8 @@
         </div>
         <div class="track-wrap">
           <svg id="track-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="rain-fx hidden" id="rain-fx"></div>
+          <div class="replay-banner hidden" id="replay-banner"></div>
           <div class="start-lights hidden" id="start-lights">
             <div class="lights-row"><span></span><span></span><span></span><span></span><span></span></div>
             <div class="lights-text" id="lights-text">BERSIAP…</div>
@@ -206,6 +210,7 @@
         <div class="finish-full-standings" id="qual-list"></div>
         <div class="result-actions">
           <button id="qual-go-btn" class="btn-next-circuit">🏁 KE GRID START</button>
+          <button id="qual-back-btn" class="btn-view-champ hidden">📊 KLASEMEN</button>
         </div>
       </div>
     </div>
@@ -220,9 +225,10 @@
         </div>
         <div class="finish-podium" id="result-podium"></div>
         <div class="my-summary" id="result-my-summary"></div>
-        <div class="res-tabs"><button class="res-tab active" data-tab="list">🏁 Hasil</button><button class="res-tab" data-tab="chart">📈 Grafik posisi per lap</button></div>
+        <div class="res-tabs"><button class="res-tab active" data-tab="list">🏁 Hasil</button><button class="res-tab" data-tab="chart">📈 Grafik posisi</button><button class="res-tab" data-tab="moments">🎬 Momen &amp; replay</button></div>
         <div class="finish-full-standings" id="result-list"></div>
         <div class="lap-chart-box hidden" id="result-chart"></div>
+        <div class="moments-box hidden" id="result-moments"></div>
         <div class="result-actions">
           <button id="next-circuit-btn" class="btn-next-circuit">🏁 SIRKUIT BERIKUTNYA</button>
           <button id="view-champ-btn" class="btn-view-champ">📊 KLASEMEN</button>
@@ -239,7 +245,7 @@
         <div class="circuit-name" id="champ-title">KLASEMEN</div>
         <div class="header-meta"><span class="meta-item" id="champ-progress-label"></span></div>
       </div>
-      <div class="header-right"></div>
+      <div class="header-right"><button id="ach-btn" class="btn-exit" onclick="openAchievements()">🏅</button><button id="records-btn" class="btn-exit" onclick="openRecords()">🏛️ REKOR</button></div>
     </header>
     <div id="final-champion-banner" class="final-banner hidden"></div>
     <div class="class-tabs" id="class-tabs"></div>
@@ -298,13 +304,27 @@
     <div class="career-scroll"><div id="career-content" class="career-content"></div></div>
   </div>
 
+  <div id="records-modal" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
+    <div class="ig-modal rc-modal rec-modal"><button class="rc-close rec-close" aria-label="Tutup">✕</button><div id="records-body"></div></div>
+  </div>
+  <div id="ach-modal" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
+    <div class="ig-modal rc-modal rec-modal"><button class="rc-close ach-close" aria-label="Tutup">✕</button><div id="ach-body"></div></div>
+  </div>
+  <div id="train-modal" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
+    <div class="ig-modal rc-modal"><button class="rc-close train-close" aria-label="Tutup">✕</button><div id="train-body"></div></div>
+  </div>
   <div id="rider-card" class="ig-overlay rc-overlay hidden" role="dialog" aria-modal="true">
       <div class="ig-modal rc-modal"><button class="rc-close" aria-label="Tutup">✕</button><div class="rc-body"></div></div>
     </div>
-  <script src="data.js?v=12"></script>
-  <script src="audio.js?v=12"></script>
-  <script src="script.js?v=12"></script>
-  <script src="career.js?v=12"></script>
-  <script src="pwa.js?v=12"></script>
+  <script src="data.js?v=13"></script>
+  <script src="audio.js?v=13"></script>
+  <script src="script.js?v=13"></script>
+  <script src="career.js?v=13"></script>
+  <script src="weather.js?v=13"></script>
+  <script src="records.js?v=13"></script>
+  <script src="goals.js?v=13"></script>
+  <script src="replay.js?v=13"></script>
+  <script src="quali.js?v=13"></script>
+  <script src="pwa.js?v=13"></script>
 </body>
 </html>
