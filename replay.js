@@ -15,7 +15,7 @@ function replayReset() { RS.snaps = []; RS.snapT = -1; RS.moments = []; RS.repla
 function snapshot() {
   const n = RS.riders.length, f = new Float32Array(n * 3);
   RS.riders.forEach((r, i) => {
-    f[i * 3] = r.d; f[i * 3 + 1] = r.lane;
+    f[i * 3] = r.vd ?? r.d; f[i * 3 + 1] = r.vl ?? r.lane;
     f[i * 3 + 2] = (r.crashed ? 1 : 0) | (r.finished ? 2 : 0) | (r.pit ? 4 : 0);
   });
   RS.snaps.push({ t: RS.t, f });
@@ -50,6 +50,7 @@ function startReplay(m) {
   if (!RS.snaps || RS.snaps.length < 2) return;
   stopRaceLoop();
   document.getElementById('result-overlay').classList.add('hidden');
+  document.getElementById('follow-tag').classList.add('hidden');
   const t0 = Math.max(RS.snaps[0].t, m.t - REPLAY_BEFORE), t1 = Math.min(RS.snaps[RS.snaps.length - 1].t, m.t + REPLAY_AFTER);
   RS.replay = { t: t0, t0, t1, focus: m.ids[0], last: performance.now(), idx: 0 };
   const ban = document.getElementById('replay-banner');

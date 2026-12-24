@@ -210,8 +210,8 @@ function startRound(cls) {
     return {
       id: r.id, name: r.name, number: r.number, teamId: r.teamId, isPlayer: r.isPlayer, skill: r.skill,
       grid: gi + 1, qualTime: q.time, attr: ensureAttrs(r), setup, form,
-      baseV: 1 / lapSim, noise: 0, lane: (col - 1) * 0.9, laneT: (col - 1) * 0.9,
-      d: -(row * 0.011 + col * 0.0035 + 0.003),
+      baseV: 1 / lapSim, noise: 0, lane: (col - 1) * 1.45, laneT: (col - 1) * 1.45,
+      d: -(row * 0.011 + col * 0.0045 + 0.003),
       reaction: rand(0.05, 0.45) - (r.skill - 75) * 0.006,
       mistakeT: 0, passing: 0, crashed: false, crashT: 0,
       finished: false, finishT: 0, rank: gi + 1, prevRank: gi + 1, flash: 0,
@@ -330,6 +330,7 @@ function buildTrackSVG(idx) {
   RS.samples = [];
   for (let i = 0; i < N; i++) { const p = center.getPointAtLength((i / N) * L); RS.samples.push([p.x, p.y]); }
   RS.trackLen = L;
+  buildRacingLine();
   buildScenery(svg, grassEl, idx);
   if (idx === CIRCUITS.findIndex(c => c.name === 'Motegi')) drawBridge(svg, center);
 
@@ -344,8 +345,8 @@ function buildTrackSVG(idx) {
   // grid boxes
   for (let k = 0; k < RS.riders.length; k++) {
     const row = Math.floor(k / 3), col = k % 3;
-    const dd = -(row * 0.011 + col * 0.0035 + 0.003);
-    const p = trackPoint(dd, (col - 1) * 0.9);
+    const dd = -(row * 0.011 + col * 0.0045 + 0.003);
+    const p = trackPoint(dd, (col - 1) * 1.45);
     svgEl('rect', { x: p.x - 4, y: p.y - 4, width: 8, height: 8, class: 'grid-box', transform: `rotate(${p.ang} ${p.x} ${p.y})` }, svg);
   }
 
@@ -353,17 +354,17 @@ function buildTrackSVG(idx) {
   // rider layer
   const layer = svgEl('g', { id: 'rider-layer' }, svg);
   const fm = svgEl('g', { id: 'follow-mark', style: 'display:none' }, svg);
-  svgEl('circle', { r: 15, class: 'follow-ring' }, fm);
+  svgEl('circle', { r: 12, class: 'follow-ring' }, fm);
   const ordered = [...RS.riders].sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0)); // pemain digambar paling atas
   ordered.forEach(rr => {
     const team = teamOf(rr.teamId);
     const gg = svgEl('g', { class: 'rider' + (rr.isPlayer ? ' rider-me' : ''), id: `rider-${rr.id}` }, layer);
     if (rr.isPlayer) {
-      svgEl('circle', { r: 26, fill: 'url(#meGlow)', class: 'me-halo' }, gg);
-      svgEl('circle', { r: 15, class: 'me-ring' }, gg);
+      svgEl('circle', { r: 21, fill: 'url(#meGlow)', class: 'me-halo' }, gg);
+      svgEl('circle', { r: 12.5, class: 'me-ring' }, gg);
     }
-    svgEl('circle', { r: rr.isPlayer ? 11 : 9, fill: team.color, class: 'rider-dot' }, gg);
-    const tx = svgEl('text', { class: 'rider-num', fill: textOn(team.color), 'font-size': rr.isPlayer ? 10 : 8.5 }, gg);
+    svgEl('circle', { r: rr.isPlayer ? DOT_R_ME : DOT_R, fill: team.color, class: 'rider-dot' }, gg);
+    const tx = svgEl('text', { class: 'rider-num', fill: textOn(team.color), 'font-size': rr.isPlayer ? 8.6 : 7.3 }, gg);
     tx.textContent = rr.number;
     if (rr.isPlayer) {
       const tag = svgEl('g', { class: 'me-tag-g', transform: 'translate(0,-30)' }, gg);
@@ -493,6 +494,7 @@ function setFollow(id) {
 }
 
 function updateMeCard() {
+  updateFollowTagContent();
   const me = cardRider();
   if (!me) return;
   if (RS.session === 'quali') return updateMeCardQuali(me);
@@ -874,7 +876,7 @@ function crashRider(r, verbose) {
     AUDIO.play('crash', r.isPlayer || r.id === RS.followId);
     addMoment('crash', `💥 ${esc(surname(r.name))} crash${r.rank ? ` dari P${r.rank}` : ''}`, [r.id]);
     addLog(`💥 ${nm(r)} <b>CRASH!</b> Balapan selesai baginya.`, 'log-crash');
-    const p = trackPoint(r.d, r.lane);
+    const p = trackPoint(r.vd ?? r.d, r.vl ?? r.lane);
     const svg = document.getElementById('track-svg');
     const boom = svgEl('g', { class: 'crash-mark', transform: `translate(${p.x},${p.y})` }, svg);
     svgEl('circle', { r: 14, class: 'crash-ring' }, boom);
@@ -900,6 +902,7 @@ function finishRider(r, verbose) {
 //  RENDER FRAME
 // ─────────────────────────────────────────────────────────────
 function renderFrame(force, dtReal = 0.016) {
+  layoutRiders(dtReal, force);
   RS.riders.forEach(r => {
     const g = document.getElementById(`rider-${r.id}`);
     if (!g) return;
@@ -907,7 +910,7 @@ function renderFrame(force, dtReal = 0.016) {
     const quali = RS.session === 'quali';
     if (quali) g.style.opacity = r.home ? '0.6' : r.waiting ? '0.85' : '';
     else if (r.finished && RS.t - r.finishT > 2.5) { g.style.opacity = '0.25'; }
-    const p = trackPoint(r.finished && !quali ? r.d + (RS.t - r.finishT) * r.baseV * 0.4 : r.d, r.lane);
+    const p = trackPoint(r.finished && !quali ? r.d + (RS.t - r.finishT) * r.baseV * 0.4 : (r.vd ?? r.d), r.vl ?? r.lane);
     const small = r.pit || r.waiting || r.home;            // di pit lane / garasi: digambar lebih kecil
     g.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})${small ? ' scale(0.72)' : ''}`);
   });
@@ -916,14 +919,14 @@ function renderFrame(force, dtReal = 0.016) {
   let target = { x: 0, y: 0, w: 1000, h: 600 };
   const fol = riderRS(RS.followId);
   if (RS.focus && fol) {
-    const p = trackPoint(fol.finished && RS.session !== 'quali' ? fol.d + (RS.t - fol.finishT) * fol.baseV * 0.4 : fol.d, fol.lane);
+    const p = trackPoint(fol.finished && RS.session !== 'quali' ? fol.d + (RS.t - fol.finishT) * fol.baseV * 0.4 : (fol.vd ?? fol.d), fol.vl ?? fol.lane);
     target = { x: p.x - 260, y: p.y - 156, w: 520, h: 312 };
   }
   // penanda pembalap yang diikuti
   const mark = document.getElementById('follow-mark');
   if (mark) {
     if (fol && !fol.crashed && !fol.isPlayer) {
-      const p = trackPoint(fol.finished && RS.session !== 'quali' ? fol.d + (RS.t - fol.finishT) * fol.baseV * 0.4 : fol.d, fol.lane);
+      const p = trackPoint(fol.finished && RS.session !== 'quali' ? fol.d + (RS.t - fol.finishT) * fol.baseV * 0.4 : (fol.vd ?? fol.d), fol.vl ?? fol.lane);
       mark.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`); mark.style.display = '';
     } else mark.style.display = 'none';
   }
@@ -932,6 +935,7 @@ function renderFrame(force, dtReal = 0.016) {
   svg.setAttribute('viewBox', `${RS.view.x.toFixed(1)} ${RS.view.y.toFixed(1)} ${RS.view.w.toFixed(1)} ${RS.view.h.toFixed(1)}`);
   const leader = riderRS(RS.order[0]);
   document.getElementById('race-lap').textContent = RS.started ? Math.min(RS.laps, Math.max(1, Math.floor(leader.d) + 1)) : 0;
+  positionFollowTag();
 }
 
 // ─────────────────────────────────────────────────────────────

@@ -50,6 +50,8 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 - **🏛️ Rekor & Hall of Fame**: rekor lap balapan & kualifikasi per sirkuit dan kelas, statistik sepanjang masa (gelar, kemenangan, podium, pole, poin, start), dan Hall of Fame bagi pembalap pensiun dengan gelar atau ≥ 10 kemenangan.
 - **🎯 Target tim & 🏅 pencapaian** (khusus mode karier): 3 target tiap musim (tiap target tercapai = +1 poin latihan) dan 21 pencapaian, seperti hattrick, comeback, raja hujan, dan triple crown.
 - **Pit lane & garasi tim**: jalur pit tampil di sebelah lurus start/finis, lengkap dengan garasi berwarna tiap tim. Di kualifikasi pembalap menunggu di garasi timnya, keluar lewat pit lane, lalu kembali ke garasi setelah lap cepatnya. Saat flag-to-flag di balapan, pembalap masuk pit lane menuju garasi timnya untuk ganti motor.
+- **Rombongan rapi di lintasan**: motor mengikuti racing line (masuk ke sisi dalam tikungan) dan tidak saling tumpuk. Dalam rombongan, motor berbaris satu-satu atau berdampingan, maksimal dua, seperti di siaran MotoGP. Ini hanya tampilan; jarak dan waktu tetap dari simulasi.
+- **Label pembalap yang diikuti**: saat kamera fokus ke satu pembalap, kotak info kecil mengikuti motornya di lintasan. Isinya posisi, nomor, bendera, nama, jarak ke depan/belakang, strategi, dan ban; di kualifikasi isinya status sesi dan waktu terbaik.
 - **Bendera negara**: bendera kecil tampil di samping kode negara pembalap (klasemen, hasil, profil). Di mode karier, negara dipilih dari daftar bendera.
 - **🎬 Replay momen penting**: start, crash, pergantian pimpinan, duel podium, hujan turun, dan kemenangan bisa diputar ulang dalam gerak lambat dari layar hasil.
 - Live timing yang bergerak sesuai posisi, komentar live, dan **ikuti pembalap**: pilih pembalap mana pun di menu 🎯 atau ketuk namanya di live timing. Kamera mengikuti pembalap itu, dan panel bawah menampilkan posisi, lawan di depan/belakang, strategi, dan kondisi bannya.
@@ -90,6 +92,7 @@ Tampilan sudah disesuaikan untuk **HP dalam posisi landscape**: lintasan lebih b
 | `weather.js` | Cuaca, trek basah, dan pit flag-to-flag |
 | `pitlane.js` | Pit lane, garasi tim, dan gerak pembalap di pit |
 | `flags.js` | Bendera negara & pemilih negara |
+| `layout.js` | Tata letak motor di lintasan (racing line, anti-tumpuk) & label pembalap yang diikuti |
 | `records.js` | Rekor lap, statistik sepanjang masa, dan Hall of Fame |
 | `goals.js` | Target tim & pencapaian (mode karier) |
 | `replay.js` | Rekaman balapan & replay momen penting |
